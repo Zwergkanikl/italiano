@@ -1593,9 +1593,12 @@
       if (!byLesson.has(k)) byLesson.set(k, []);
       byLesson.get(k).push(t);
     }
+    const packs = `<div class="section-title">Fertige Pakete</div>
+      <div class="card" id="gpacks"><p class="small muted" style="margin:0">Lade …</p></div>
+      <button class="btn block" style="margin:0 0 14px" data-action="go" data-to="gimport">Eigenes Paket einfügen</button>`;
     v.innerHTML = `
       ${stoffSeg()}
-      <button class="btn primary block" style="margin:0 0 14px" data-action="go" data-to="gimport">Grammatik-Paket importieren</button>
+      ${topics.length ? '' : packs}
       ${conjTrainerCard()}
       ${topics.length ? [...byLesson.entries()].map(([lesson, list]) => `
         <div class="section-title">${esc(lesson)}</div>
@@ -1608,7 +1611,9 @@
             </div>
             <button class="btn small" data-action="gtopic-learn" data-id="${esc(t.id)}">Üben</button>
           </div>`; }).join('')}</div>`).join('')
-        : `<div class="card empty">Noch keine Grammatik.<br>Fotografiere eine Grammatikseite aus deinem Buch und schick sie Claude – du bekommst ein Paket zum Einfügen.</div>`}`;
+        : `<div class="card empty">Noch keine Grammatik.<br>Importiere oben ein fertiges Paket – oder fotografiere eine Grammatikseite und schick sie Claude.</div>`}
+      ${topics.length ? packs : ''}`;
+    paintPacks();
   }
 
   function viewGTopic(v) {
@@ -1655,6 +1660,45 @@ wahl: Tu ___ tedesco? | parli | parla | parlate = parli
 wahl: Voi ___ molto. | studiate | studiano | studi = studiate
 übersetze: Wir sprechen Italienisch. = Parliamo italiano.
 übersetze: Er wohnt in Mailand. = Abita a Milano.; Lui abita a Milano.`;
+
+  // Paket importieren: bestehende Themen (gleicher Titel + Lektion) werden ergänzt, doppelte Übungen übersprungen
+  function importPackText(text, lesson) {
+    const r = parsePack(text, lesson);
+    let nT = 0, nI = 0; const ts = now();
+    for (const pt of r.topics) {
+      if (!pt.items.length && !pt.explanation) continue;
+      let t = activeTopics().find(x => norm(x.title) === norm(pt.title) && (x.lesson || '') === (pt.lesson || ''));
+      if (!t) { const id = uid(); t = state.gtopics[id] = { id, title: pt.title, lesson: pt.lesson || '', explanation: pt.explanation, created: ts + nT, updated: ts }; nT++; }
+      else if (pt.explanation) { t.explanation = pt.explanation; t.updated = ts; }
+      const have = new Set(activeGItems(t.id).map(i => norm(i.prompt)));
+      for (const it of pt.items) {
+        if (have.has(norm(it.prompt))) continue;
+        const id = uid();
+        state.gitems[id] = { id, topicId: t.id, type: it.type, prompt: it.prompt, answer: it.answer, options: it.options, hint: it.hint || '', created: ts + nI, updated: ts };
+        have.add(norm(it.prompt)); nI++;
+      }
+    }
+    if (nT || nI) save();
+    return { nT, nI };
+  }
+
+  // Fertige Pakete aus dem Ordner grammatik/ (index.json)
+  let gpackIndex = null;
+  async function paintPacks() {
+    const box = $('#gpacks');
+    if (!box) return;
+    try {
+      if (!gpackIndex) gpackIndex = await (await fetch('grammatik/index.json?v=' + Date.now(), { cache: 'no-store' })).json();
+    } catch (e) { box.innerHTML = '<p class="small muted" style="margin:0">Fertige Pakete gibt es nur online.</p>'; return; }
+    const have = new Set(activeTopics().map(t => norm(t.title) + '|' + (t.lesson || '')));
+    box.innerHTML = gpackIndex.map(pk => {
+      const done = (pk.titles || []).every(ti => have.has(norm(ti) + '|' + (pk.lesson || '')));
+      return `<div class="lesson">
+        <div class="info"><div class="name">📦 ${esc(pk.title)}</div><div class="small muted">${plural(pk.topics, 'Thema', 'Themen')} · ${plural(pk.items, 'Übung', 'Übungen')}${done ? ' · <b style="color:var(--green)">importiert ✓</b>' : ''}</div></div>
+        <button class="btn small ${done ? '' : 'primary'}" data-action="gpack-import" data-file="${esc(pk.file)}">${done ? 'Aktualisieren' : 'Importieren'}</button>
+      </div>`;
+    }).join('') || '<p class="small muted" style="margin:0">Noch keine fertigen Pakete.</p>';
+  }
 
   function viewGImport(v) {
     setTitle('Grammatik importieren');
@@ -1986,7 +2030,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <p style="margin-top:0"><b>iPhone / iPad:</b> In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.</p>
         <p style="margin-bottom:0"><b>PC:</b> In Chrome oder Edge rechts in der Adressleiste auf „App installieren“ klicken.</p>
       </div>
-      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.9.1</p>`;
+      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.10</p>`;
 
     Push.paint();
     const f = $('#loginForm');
@@ -2061,6 +2105,21 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     },
     'gimport-example': () => { const ta = $('#gText'); ta.value = GPACK_EXAMPLE; ta.dispatchEvent(new Event('input')); },
     'gimport-do': () => {
+      const { nT, nI } = importPackText(ui.gText, (ui.gLesson || '').trim());
+      ui.gText = '';
+      toast(`${plural(nI, 'Übung', 'Übungen')} importiert${nT ? ` (${plural(nT, 'neues Thema', 'neue Themen')})` : ''}`);
+      ui.stoff = 'grammar'; go('vocab');
+    },
+    'gpack-import': async el => {
+      el.disabled = true; el.textContent = 'Lade …';
+      try {
+        const txt = await (await fetch('grammatik/' + el.dataset.file + '?v=' + Date.now(), { cache: 'no-store' })).text();
+        const { nT, nI } = importPackText(txt, '');
+        toast(nI ? `${plural(nI, 'Übung', 'Übungen')} importiert${nT ? ` (${plural(nT, 'neues Thema', 'neue Themen')})` : ''}` : 'Schon alles drin ✓');
+      } catch (e) { toast('Paket konnte nicht geladen werden. Bist du online?'); }
+      render();
+    },
+    'gimport-old': () => {
       const r = parsePack(ui.gText, (ui.gLesson || '').trim());
       let nT = 0, nI = 0; const ts = now();
       for (const pt of r.topics) {
