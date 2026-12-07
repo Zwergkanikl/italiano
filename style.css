@@ -305,3 +305,22 @@ code { background: var(--surface-2); border-radius: 5px; padding: 1px 5px; font-
 .tile { border: 1.5px solid var(--line); background: var(--surface); border-radius: 10px; padding: 9px 13px; font-size: 17px; font-weight: 600; min-height: 44px; }
 .tile.on { background: var(--surface-2); }
 .tile.ghost { visibility: hidden; }
+
+/* ---------- Wochenübersicht ---------- */
+.streak-pill { background: var(--surface-2); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 700; }
+.week-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 110px; align-items: end; }
+.wb { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
+.wb i { width: 70%; max-width: 30px; background: var(--green-soft); border-radius: 6px 6px 3px 3px; display: block; }
+.wb.today i { background: var(--green); }
+.wb-n { font-size: 11px; font-weight: 700; color: var(--muted); min-height: 14px; }
+.wb-d { font-size: 11px; font-weight: 600; color: var(--muted); }
+.wb.today .wb-d { color: var(--green); }
+.week-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; text-align: center; border-top: 1px solid var(--line); padding-top: 10px; }
+.week-stats b { display: block; font-size: 17px; }
+.week-stats span { font-size: 11px; color: var(--muted); font-weight: 600; }
+
+/* ---------- Probe-Schulaufgabe ---------- */
+.timer { font-weight: 800; font-size: 14px; background: var(--surface-2); border-radius: 999px; padding: 4px 10px; font-variant-numeric: tabular-nums; }
+.result-big.grade-1, .result-big.grade-2 { color: var(--green); }
+.result-big.grade-3, .result-big.grade-4 { color: var(--amber); }
+.result-big.grade-5, .result-big.grade-6 { color: var(--red); }

@@ -185,7 +185,9 @@
     if (!/^[a-zàèéìòù]+(are|ere|ire|arsi|ersi|irsi|urre|orre|ursi)$/.test(w)) return null;
     return conjugate(w, 'presente') ? w : null;
   }
-  const conjTenses = () => (state.settings.conjTenses && state.settings.conjTenses.length) ? state.settings.conjTenses : ['presente'];
+  // Im Unterricht bisher nur Presente und Passato prossimo (Imperfetto/Futuro kennt die Logik, sind aber ausgeblendet)
+  const ACTIVE_TENSES = ['presente', 'passato'];
+  const conjTenses = () => { const t = (state.settings.conjTenses || []).filter(x => ACTIVE_TENSES.includes(x)); return t.length ? t : ['presente']; };
   function conjCard(c, verb, tense) {
     const forms = conjugate(verb, tense);
     if (!forms) return null;
@@ -726,7 +728,7 @@
     function start(items, opts = {}) {
       if (!items.length) { toast('Gerade nichts zu lernen 🎉'); return; }
       S = {
-        queue: items.map(it => ({ ...it, mode: pickMode(it, opts.mode) })),
+        queue: items.map(it => ({ ...it, mode: pickMode(it, opts.test ? 'type' : opts.mode) })),
         total: items.length,
         done: new Set(),
         results: [],
@@ -735,8 +737,21 @@
         practice: !!opts.practice,
         exam: opts.exam || null,
         random: !!opts.random,
-        mode: opts.mode
+        mode: opts.mode,
+        test: !!opts.test,
+        deadline: opts.minutes ? now() + opts.minutes * 60000 : null,
+        timer: null
       };
+      if (S.test) S.queue.forEach(q => { if (q.mode === 'flip') q.mode = 'type'; });
+      if (S.deadline) {
+        S.timer = setInterval(() => {
+          if (!S || !S.deadline) return;
+          const left = S.deadline - now();
+          const el = $('#sTimer');
+          if (el) el.textContent = fmtLeft(left);
+          if (left <= 0) { clearInterval(S.timer); S.timer = null; S.timeUp = true; S.queue = []; S.phase = 'end'; draw(); }
+        }, 1000);
+      }
       document.body.classList.add('in-session');
       next();
     }
@@ -797,6 +812,7 @@
 
     function answer(ok, extra = {}) {
       Object.assign(S.cur, { answered: true, ok }, extra);
+      if (S.test) { commitAndNext(); return; } // Prüfung: keine Rückmeldung zwischendurch
       S.phase = 'answered';
       draw();
     }
@@ -815,7 +831,9 @@
         }
         else if (S.practice && S.cur.ok && p && p.seen && p.due > now()) { const ds = dayStats(); ds.reviews++; ds.correct++; ds.updated = now(); }
         else grade(it.card, it.dir, S.cur.ok);
-        S.results.push({ card: it.card, dir: it.dir, ok: S.cur.ok });
+        const pts = S.cur.mode === 'table' ? ((S.cur.cells || []).filter(Boolean).length / 6) : (S.cur.ok ? 1 : 0);
+        const shown = Array.isArray(S.cur.input) ? S.cur.input.filter(Boolean).join(', ') : (S.cur.input || '');
+        S.results.push({ card: it.card, dir: it.dir, ok: S.cur.ok, points: S.cur.ok ? 1 : pts, prompt: promptOf(it), sol: answerOf(it), input: shown });
         if (S.exam && state.exams[S.exam]) Exams.record(state.exams[S.exam], it.card.id, S.cur.ok);
         save();
       } else if (!S.cur.ok) {
@@ -823,6 +841,7 @@
         const p = state.progress[k];
         if (p) { p.box = 1; p.due = startOfToday() + DAY; p.updated = now(); save(); }
       }
+      if (S.test) { next(); return; } // Prüfung: jede Frage nur einmal
       if (!S.cur.ok) {
         // Falsche Vokabel kommt ganz ans Ende der Runde, bis sie sitzt
         S.queue.push({ ...it });
@@ -831,6 +850,7 @@
     }
 
     function stop() {
+      if (S && S.timer) clearInterval(S.timer);
       const exam = S && S.exam;
       S = null;
       document.body.classList.remove('in-session');
@@ -838,7 +858,7 @@
     }
 
     function draw() {
-      setTitle(S.phase === 'end' ? 'Geschafft!' : 'Abfrage');
+      setTitle(S.phase === 'end' ? (S.test ? 'Ergebnis' : 'Geschafft!') : (S.test ? 'Probe-Schulaufgabe' : 'Abfrage'));
       const v = $('#view');
       if (S.phase === 'end') return drawEnd(v);
       const it = S.cur;
@@ -909,13 +929,14 @@
           <button class="icon-btn" data-action="s-stop" aria-label="Beenden">✕</button>
           <div class="bar"><i style="width:${pct}%"></i></div>
           <span class="small muted">${S.done.size}/${S.total}</span>
+          ${S.deadline ? `<span class="timer" id="sTimer">${fmtLeft(S.deadline - now())}</span>` : ''}
         </div>
         <div class="card prompt-card">
-          <div class="prompt-label">${it.card.gtype === 'conj' ? '🔁 Konjugiere · ' + esc(TENSES[it.card.tense] || '') : it.card.grammar ? '📘 ' + esc(state.gtopics[it.card.topicId]?.title || 'Grammatik') : DIR_LABEL[it.dir]}${isNew ? '<span class="new-badge">NEU</span>' : ''}</div>
+          <div class="prompt-label">${it.card.gtype === 'conj' ? '🔁 Konjugiere · ' + esc(TENSES[it.card.tense] || '') : it.card.grammar ? '📘 ' + esc(state.gtopics[it.card.topicId]?.title || 'Grammatik') : DIR_LABEL[it.dir]}${isNew && !S.test ? '<span class="new-badge">NEU</span>' : ''}</div>
           <div class="prompt">${esc(promptOf(it))}</div>
           ${it.card.note && (it.answered || it.dir === 'de-it') ? `<div class="prompt-note">${esc(it.card.note)}</div>` : ''}
           ${promptIsIt ? `<button class="speak" data-action="speak" data-text="${esc(it.card.it)}" aria-label="Vorlesen">🔊</button>` : ''}
-          ${it.card.grammar && state.gtopics[it.card.topicId]?.explanation ? `<div><button class="btn small" style="margin-top:10px" data-action="s-rule">💡 ${S.showRule ? 'Regel ausblenden' : 'Regel zeigen'}</button></div>
+          ${!S.test && it.card.grammar && state.gtopics[it.card.topicId]?.explanation ? `<div><button class="btn small" style="margin-top:10px" data-action="s-rule">💡 ${S.showRule ? 'Regel ausblenden' : 'Regel zeigen'}</button></div>
             ${S.showRule ? `<div class="rule-box">${mdLite(state.gtopics[it.card.topicId].explanation)}</div>` : ''}` : ''}
           ${it.mode === 'flip' && it.answered ? `<div class="reveal">${esc(answerOf(it))}
             ${!promptIsIt ? `<div><button class="speak" data-action="speak" data-text="${esc(it.card.it)}">🔊</button></div>` : ''}</div>` : ''}
@@ -943,6 +964,8 @@
     }
 
     function drawEnd(v) {
+      if (S.timer) { clearInterval(S.timer); S.timer = null; }
+      if (S.test) return drawTestEnd(v);
       const right = S.results.filter(r => r.ok).length;
       const wrong = S.results.filter(r => !r.ok);
       const pct = S.results.length ? Math.round(right / S.results.length * 100) : 0;
@@ -957,6 +980,34 @@
         </div>` : ''}
         <div class="row">
           ${wrong.length ? `<button class="btn spacer" data-action="s-again">Falsche nochmal</button>` : ''}
+          <button class="btn primary spacer" data-action="s-stop">Fertig</button>
+        </div>`;
+      S.lastWrong = wrong.map(r => ({ card: r.card, dir: r.dir }));
+    }
+
+    function drawTestEnd(v) {
+      const pts = S.results.reduce((n, r) => n + (r.points || 0), 0);
+      const max = S.total;
+      const pct = max ? pts / max * 100 : 0;
+      const note = gradeOf(pct);
+      const wrong = S.results.filter(r => !r.ok);
+      const missing = S.total - S.results.length;
+      v.innerHTML = `
+        <div class="card" style="text-align:center">
+          <div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.06em">Probe-Schulaufgabe</div>
+          <div class="result-big grade-${note}">Note ${note}</div>
+          <div>${(Math.round(pts * 10) / 10).toString().replace('.', ',')} von ${max} Punkten · ${Math.round(pct)} %</div>
+          ${S.timeUp ? `<div class="small" style="color:var(--red);margin-top:6px">⏱ Zeit abgelaufen${missing ? ` – ${plural(missing, 'Aufgabe', 'Aufgaben')} nicht mehr geschafft` : ''}</div>` : ''}
+          <div class="small muted" style="margin-top:8px">Notenschlüssel: ab 85 % → 1, 70 % → 2, 55 % → 3, 40 % → 4, 20 % → 5</div>
+        </div>
+        ${wrong.length ? `<div class="card"><h2>Deine Fehler</h2>
+          ${wrong.map(r => `<div class="vocab-item" style="cursor:default"><div class="spacer" style="min-width:0">
+            <div>${esc(r.prompt)}</div>
+            ${r.input ? `<div class="small" style="color:var(--red)">✗ ${esc(r.input)}</div>` : `<div class="small muted">keine Antwort</div>`}
+            <div class="it" style="color:var(--green)">✓ ${esc(String(r.sol).split(/\s*;\s*/).join(' / '))}</div></div></div>`).join('')}
+        </div>` : `<div class="card empty">Keine Fehler – perfekt! 🎉</div>`}
+        <div class="row">
+          ${wrong.length ? `<button class="btn spacer" data-action="s-again">Fehler üben</button>` : ''}
           <button class="btn primary spacer" data-action="s-stop">Fertig</button>
         </div>`;
       S.lastWrong = wrong.map(r => ({ card: r.card, dir: r.dir }));
@@ -1012,7 +1063,7 @@
       's-tile': el => { if (!S.cur.answered) { S.cur.picked.push(+el.dataset.i); draw(); } },
       's-untile': el => { if (!S.cur.answered) { S.cur.picked.splice(+el.dataset.k, 1); draw(); } },
       's-untile-all': () => { if (!S.cur.answered) { S.cur.picked = []; draw(); } },
-      's-again': () => { const items = S.lastWrong, exam = S.exam, random = S.random, mode = S.mode || state.settings.mode; S = null; start(shuffle(items), { mode, exam, random, practice: !!exam || random }); }
+      's-again': () => { const items = S.lastWrong, exam = S.exam, random = S.random, test = S.test, mode = S.mode || state.settings.mode; S = null; start(shuffle(items), { mode, exam, random, practice: !!exam || random || test }); }
     };
 
     function key(e) {
@@ -1141,6 +1192,46 @@
     Session.start(shuffle(items), { mode: state.settings.mode, practice: true, exam: id });
   }
 
+
+  // ---------- Probe-Schulaufgabe, Problemwörter, 5-Minuten-Runde ----------
+  const gradeOf = pct => pct >= 85 ? 1 : pct >= 70 ? 2 : pct >= 55 ? 3 : pct >= 40 ? 4 : pct >= 20 ? 5 : 6;
+  const fmtLeft = ms => { const s2 = Math.max(0, Math.ceil(ms / 1000)); return `⏱ ${Math.floor(s2 / 60)}:${String(s2 % 60).padStart(2, '0')}`; };
+
+  // alle lernbaren Einheiten, unabhängig von der Auswahl unter „Lernen“
+  function allUnits() {
+    const out = [];
+    for (const c of activeCards()) for (const d of ['de-it', 'it-de']) out.push({ card: c, dir: d });
+    for (const i of activeGItems()) out.push({ card: gCard(i), dir: 'de-it' });
+    out.push(...conjItems());
+    return out;
+  }
+  // Problemwörter: mindestens 2× falsch und noch nicht in den oberen Fächern
+  function problemUnits() {
+    return allUnits()
+      .map(u => ({ ...u, p: prog(u.card.id, u.dir) }))
+      .filter(u => u.p && (u.p.wrong || 0) >= 2 && (u.p.box || 0) <= 2)
+      .sort((a, b) => ((b.p.wrong || 0) - (b.p.right || 0) / 2) - ((a.p.wrong || 0) - (a.p.right || 0) / 2));
+  }
+  function startProblems() {
+    const list = problemUnits().map(u => ({ card: u.card, dir: u.dir }));
+    Session.start(list.slice(0, state.settings.sessionSize), { mode: state.settings.mode, practice: true });
+  }
+  // 5-Minuten-Runde: 10 Abfragen aus allem – fällige zuerst, dann neue, sonst zufällig
+  function startQuick() {
+    const t = now(), due = [], fresh = [], rest = [];
+    for (const u of allUnits()) {
+      if (!u.card.grammar && !dirsFor(state.settings.dir).includes(u.dir)) continue;
+      const p = prog(u.card.id, u.dir);
+      if (!p || !p.seen) fresh.push(u); else if (p.due <= t) due.push(u); else rest.push(u);
+    }
+    const items = shuffle(due).concat(shuffle(fresh), shuffle(rest)).slice(0, 10);
+    Session.start(shuffle(items), { mode: state.settings.mode, practice: true });
+  }
+  function startTest(units, minutes) {
+    if (!units.length) return toast('Für diese Auswahl gibt es noch nichts abzufragen');
+    Session.start(units, { mode: 'type', practice: true, test: true, minutes });
+  }
+
   function startLearning(lessons, opts = {}) {
     const st = state.settings;
     const dir = opts.dir || st.dir;
@@ -1178,10 +1269,10 @@
 
   function render() {
     if (Session.active()) return; // Session zeichnet sich selbst
-    const tab = { edit: 'vocab', import: 'vocab', scan: 'vocab', gtopic: 'vocab', gimport: 'vocab', conj: 'vocab', exam: 'exams', examEdit: 'exams' }[route] || route;
+    const tab = { edit: 'vocab', import: 'vocab', scan: 'vocab', gtopic: 'vocab', gimport: 'vocab', conj: 'vocab', exam: 'exams', examEdit: 'exams', test: 'learn', problems: 'learn' }[route] || route;
     $$('#tabbar button').forEach(b => b.classList.toggle('active', b.dataset.to === tab));
     const v = $('#view');
-    const views = { home: viewHome, learn: viewLearn, vocab: viewVocab, edit: viewEdit, import: viewImport, more: viewMore, exams: viewExams, exam: viewExam, examEdit: viewExamEdit, scan: viewScan, gtopic: viewGTopic, gimport: viewGImport, conj: viewConj };
+    const views = { home: viewHome, learn: viewLearn, vocab: viewVocab, edit: viewEdit, import: viewImport, more: viewMore, exams: viewExams, exam: viewExam, examEdit: viewExamEdit, scan: viewScan, gtopic: viewGTopic, gimport: viewGImport, conj: viewConj, test: viewTest, problems: viewProblems };
     (views[route] || viewHome)(v);
     Sync.paint();
   }
@@ -1211,17 +1302,15 @@
         <div class="muted small" style="margin:10px 0 14px">${{ vocab: 'Vokabeln', grammar: 'Grammatik', both: 'Vokabeln + Grammatik' }[st.content || 'vocab']} · ${esc(scope)}${(st.content || 'vocab') !== 'grammar' ? ' · ' + esc(DIR_LABEL[st.dir] || 'beide Richtungen') : ''}</div>
         <div class="row">
           ${todo
-            ? `<button class="btn big spacer" data-action="learn-now">Jetzt lernen (${todo})</button>`
+            ? `<button class="btn big spacer" data-action="learn-now">Jetzt lernen (${todo})</button>
+               <button class="btn big ghost" data-action="quick" title="10 schnelle Abfragen">⚡ 5 Min</button>`
             : anyCards
-              ? `<button class="btn big spacer" data-action="learn-random">Alles gelernt ✓ · Zufällig üben 🎲</button>`
+              ? `<button class="btn big spacer" data-action="learn-random">Alles gelernt ✓ · Zufällig 🎲</button>
+                 <button class="btn big ghost" data-action="quick" title="10 schnelle Abfragen">⚡ 5 Min</button>`
               : `<button class="btn big spacer" data-action="go" data-to="scan">📷 Vokabeln hinzufügen</button>`}
         </div>
       </div>
-      <div class="stats">
-        <div class="stat"><b>🔥 ${streak()}</b><span>Tage Streak</span></div>
-        <div class="stat"><b>${ds.reviews || 0}</b><span>Abfragen heute</span></div>
-        <div class="stat"><b>${mastered}</b><span>sicher von ${cards.length * 2}</span></div>
-      </div>
+      ${weekCard(mastered, cards.length * 2)}
       ${Exams.upcoming().length ? `<div class="section-title">Nächste Termine</div>${Exams.upcoming().slice(0, 2).map(e => examCard(e)).join('')}` : ''}
       <div class="section-title">Lektionen</div>
       <div class="card">
@@ -1239,6 +1328,93 @@
       </div>`;
   }
 
+
+
+  // ---------- Wochenübersicht ----------
+  function weekCard(mastered, total) {
+    const days = [];
+    for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
+    const data = days.map(d => { const k = dateKey(d); const x = state.days[k] || {}; return { d, k, n: x.reviews || 0, c: x.correct || 0 }; });
+    const max = Math.max(5, ...data.map(x => x.n));
+    const sum = data.reduce((a, x) => a + x.n, 0), corr = data.reduce((a, x) => a + x.c, 0);
+    const active = data.filter(x => x.n > 0).length;
+    const probs = problemUnits().length;
+    const wd = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+    const t = today();
+    return `<div class="card week-card">
+      <div class="row" style="margin-bottom:12px">
+        <b class="spacer">Letzte 7 Tage</b>
+        <span class="streak-pill">🔥 ${plural(streak(), 'Tag', 'Tage')}</span>
+      </div>
+      <div class="week-bars">${data.map(x => `<div class="wb ${x.k === t ? 'today' : ''}" title="${x.n} Abfragen">
+        <span class="wb-n">${x.n || ''}</span>
+        <i style="height:${x.n ? Math.max(6, Math.round(x.n / max * 100)) : 2}%"></i>
+        <span class="wb-d">${wd[x.d.getDay()]}</span></div>`).join('')}</div>
+      <div class="week-stats">
+        <div><b>${sum}</b><span>Abfragen</span></div>
+        <div><b>${sum ? Math.round(corr / sum * 100) : 0} %</b><span>richtig</span></div>
+        <div><b>${active}/7</b><span>Lerntage</span></div>
+        <div><b>${mastered}</b><span>sicher von ${total}</span></div>
+      </div>
+      ${probs ? `<button class="btn block small" style="margin-top:12px" data-action="go" data-to="problems">⚠️ ${plural(probs, 'Problemwort', 'Problemwörter')} ansehen</button>` : ''}
+    </div>`;
+  }
+
+  // ---------- Problemwörter ----------
+  function viewProblems(v) {
+    setTitle('Problemwörter');
+    const list = problemUnits();
+    v.innerHTML = `
+      <div class="card">
+        <p style="margin-top:0" class="small">Hier landet alles, was du <b>mindestens 2× falsch</b> hattest und noch nicht sicher kannst. Sobald es sitzt (Fach 3 oder höher), verschwindet es von der Liste.</p>
+        <button class="btn primary block big" data-action="problems-learn" ${list.length ? '' : 'disabled'}>Problemwörter üben${list.length ? ` (${Math.min(list.length, state.settings.sessionSize)})` : ''}</button>
+      </div>
+      <div class="card">${list.length ? list.slice(0, 60).map(u => `
+        <div class="vocab-item" style="cursor:default">
+          <div class="spacer" style="min-width:0">
+            <div class="small muted">${u.card.gtype === 'conj' ? '🔁 ' + esc(TENSES[u.card.tense]) : u.card.grammar ? '📘 Grammatik' : esc(DIR_LABEL[u.dir])}</div>
+            <div>${esc(u.dir === 'it-de' ? u.card.it : u.card.de)}</div>
+            <div class="it" style="color:var(--green)">${esc(String(u.dir === 'it-de' ? u.card.de : u.card.it).split(/\s*;\s*/).join(' / '))}</div>
+          </div>
+          <span class="small" style="color:var(--red);font-weight:700">✗ ${u.p.wrong}</span>
+        </div>`).join('') : '<div class="empty">Keine Problemwörter – stark! 💪</div>'}</div>`;
+  }
+
+  // ---------- Probe-Schulaufgabe einstellen ----------
+  function viewTest(v) {
+    setTitle('Probe-Schulaufgabe');
+    const T = ui.test || (ui.test = { lessons: [], content: 'both', n: 20, minutes: 20, examId: null });
+    const ex = T.examId ? state.exams[T.examId] : null;
+    const lessons = allLessons();
+    const units = testUnits();
+    const seg = (k, val, label) => `<button class="${T[k] === val ? 'on' : ''}" data-action="test-set" data-k="${k}" data-v="${val}">${label}</button>`;
+    v.innerHTML = `
+      <div class="card">
+        <p style="margin-top:0" class="small">Wie in der echten Schulaufgabe: Du bekommst <b>keine Rückmeldung zwischendurch</b>, jede Frage kommt nur einmal. Am Ende gibt's Punkte, eine <b>Note</b> und deine Fehler.</p>
+      </div>
+      ${ex ? `<div class="section-title">Stoff</div><div class="card"><b>📅 ${esc(ex.title)}</b><div class="small muted">alles aus diesem Termin</div>
+        <button class="btn small" style="margin-top:8px" data-action="test-noexam">Stattdessen Lektionen wählen</button></div>` : `
+      <div class="section-title">Lektionen</div>
+      <div class="card"><div class="chips">
+        <button class="chip ${T.lessons.length ? '' : 'on'}" data-action="test-lesson" data-lesson="">Alle</button>
+        ${lessons.map(l => `<button class="chip ${T.lessons.includes(l) ? 'on' : ''}" data-action="test-lesson" data-lesson="${esc(l)}">${esc(l)}</button>`).join('')}
+      </div></div>
+      <div class="section-title">Was abfragen?</div>
+      <div class="seg">${seg('content', 'vocab', 'Vokabeln')}${seg('content', 'grammar', 'Grammatik')}${seg('content', 'both', 'Beides')}</div>`}
+      <div class="section-title">Anzahl Aufgaben</div>
+      <div class="seg">${seg('n', 10, '10')}${seg('n', 20, '20')}${seg('n', 30, '30')}${seg('n', 50, '50')}</div>
+      <div class="section-title">Zeitlimit</div>
+      <div class="seg">${seg('minutes', 0, 'Ohne')}${seg('minutes', 10, '10 Min')}${seg('minutes', 20, '20 Min')}${seg('minutes', 45, '45 Min')}</div>
+      <div class="card" style="margin-top:18px">
+        <button class="btn primary block big" data-action="test-start" ${units.length ? '' : 'disabled'}>📝 Starten (${Math.min(units.length, T.n)} Aufgaben)</button>
+        <p class="small muted" style="margin:8px 2px 0">Vokabeln werden eingetippt (keine Auswahl). Notenschlüssel: ab 85 % → 1, 70 % → 2, 55 % → 3, 40 % → 4, 20 % → 5.</p>
+      </div>`;
+  }
+  function testUnits() {
+    const T = ui.test || {};
+    if (T.examId && state.exams[T.examId]) return Exams.items(state.exams[T.examId]);
+    return learnables(T.lessons || [], state.settings.dir, T.content || 'both');
+  }
 
   // ---------- Termine ----------
   const countdown = e => { const d = dayDiff(today(), e.date); return d === 0 ? 'heute' : d === 1 ? 'morgen' : d < 0 ? 'vorbei' : `in ${d} Tagen`; };
@@ -1315,7 +1491,8 @@
       <div class="row">
         <button class="btn spacer" data-action="exam-edit" data-id="${esc(e.id)}">Bearbeiten</button>
         <button class="btn spacer" data-action="exam-practice" data-id="${esc(e.id)}">Alles abfragen</button>
-      </div>`;
+      </div>
+      <button class="btn primary block" style="margin-top:10px" data-action="exam-test" data-id="${esc(e.id)}">📝 Probe-Schulaufgabe zu diesem Termin</button>`;
   }
 
   function viewExamEdit(v) {
@@ -1431,8 +1608,12 @@
              <p class="small muted" style="margin:8px 2px 14px">Neues startet in Fach 0. Was du gut kannst, kommt seltener dran.</p>`
           : `<button class="btn primary block big" data-action="learn-random" ${allCount ? '' : 'disabled'}>Zufällig üben 🎲</button>
              <p class="small muted" style="margin:8px 2px 14px">Alles gelernt! Hier kommt Zufälliges aus deiner Auswahl. Richtig → bleibt, falsch → Fach 1.</p>`}
-        <button class="btn block" data-action="learn-practice" ${allCount ? '' : 'disabled'}>Test-Modus: alle ${allCount} abfragen</button>
-        <p class="small muted" style="margin:8px 2px 0">Gut vor einer Ex oder Schulaufgabe: fragt alles aus der Auswahl ab, egal ob fällig.</p>
+        <button class="btn block" data-action="learn-practice" ${allCount ? '' : 'disabled'}>Alles abfragen: ${allCount}</button>
+        <p class="small muted" style="margin:8px 2px 0">Fragt alles aus der Auswahl ab, egal ob fällig.</p>
+      </div>
+      <div class="card">
+        <button class="btn block big" data-action="go" data-to="test" style="margin-bottom:10px">📝 Probe-Schulaufgabe</button>
+        <button class="btn block" data-action="go" data-to="problems">⚠️ Problemwörter${problemUnits().length ? ` (${problemUnits().length})` : ''}</button>
       </div>`;
   }
 
@@ -1543,7 +1724,7 @@
     return `<div class="card">
       <div class="row"><div class="spacer"><div class="name" style="font-weight:700">🔁 Konjugationstrainer</div>
         <div class="small muted">${plural(cs.verbs, 'Verb', 'Verben')} aus deinen Vokabeln${cs.due ? ` · <b style="color:var(--green)">${cs.due} fällig</b>` : ''}${cs.fresh ? ` · ${cs.fresh} neu` : ''}</div></div></div>
-      <div class="chips" style="margin:12px 0">${Object.entries(TENSES).map(([k, lab]) => `<button class="chip ${sel.has(k) ? 'on' : ''}" data-action="conj-tense" data-t="${k}">${lab}</button>`).join('')}</div>
+      <div class="chips" style="margin:12px 0">${ACTIVE_TENSES.map(k => [k, TENSES[k]]).map(([k, lab]) => `<button class="chip ${sel.has(k) ? 'on' : ''}" data-action="conj-tense" data-t="${k}">${lab}</button>`).join('')}</div>
       <label class="check"><input type="checkbox" id="conjAuto" ${state.settings.conjAuto !== false ? 'checked' : ''}><span class="small">Beim Lernen von Grammatik automatisch mitüben</span></label>
       <div class="row" style="margin-top:10px">
         <button class="btn primary spacer" data-action="conj-learn" ${cs.n ? '' : 'disabled'}>Üben${cs.due + cs.fresh ? ` (${cs.due + cs.fresh})` : cs.n ? ' 🎲' : ''}</button>
@@ -1570,7 +1751,7 @@
     const shown = q ? verbs.filter(([vb, c]) => vb.includes(q) || norm(c.de).includes(q)) : verbs;
     const free = q && /^[a-zàèéìòù]+(are|ere|ire|arsi|ersi|irsi|urre|orre)$/.test(q) && !verbs.some(([vb]) => vb === q) ? q : null;
     const open = ui.conjOpen;
-    const block = vb => `<div class="conj-tables">${Object.entries(TENSES).map(([k, lab]) => `<div><div class="small muted" style="font-weight:700;margin-top:8px">${lab}</div>${conjTable(vb, k)}</div>`).join('')}</div>`;
+    const block = vb => `<div class="conj-tables">${ACTIVE_TENSES.map(k => [k, TENSES[k]]).map(([k, lab]) => `<div><div class="small muted" style="font-weight:700;margin-top:8px">${lab}</div>${conjTable(vb, k)}</div>`).join('')}</div>`;
     v.innerHTML = `
       <input type="search" id="conjQ" placeholder="Verb suchen oder eingeben, z. B. scrivere" value="${esc(ui.conjQ || '')}" style="margin:6px 0 12px">
       ${free ? `<div class="card"><b>${esc(free)}</b><span class="small muted"> · nicht in deinen Vokabeln</span>${block(free)}
@@ -2064,7 +2245,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <p style="margin-top:0"><b>iPhone / iPad:</b> In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.</p>
         <p style="margin-bottom:0"><b>PC:</b> In Chrome oder Edge rechts in der Adressleiste auf „App installieren“ klicken.</p>
       </div>
-      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.9.1</p>`;
+      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.10</p>`;
 
     Push.paint();
     const f = $('#loginForm');
@@ -2101,6 +2282,17 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     go: el => go(el.dataset.to),
     speak: el => speak(el.dataset.text),
     'learn-now': () => startLearning(state.settings.lessons, { randomIfDone: true }),
+    'quick': () => startQuick(),
+    'problems-learn': () => startProblems(),
+    'exam-test': el => { ui.test = { lessons: [], content: 'both', n: 20, minutes: 20, examId: el.dataset.id }; go('test'); },
+    'test-set': el => { const T = ui.test; const k = el.dataset.k; T[k] = (k === 'n' || k === 'minutes') ? +el.dataset.v : el.dataset.v; render(); },
+    'test-lesson': el => {
+      const T = ui.test, l = el.dataset.lesson;
+      if (!l) T.lessons = []; else { const s2 = new Set(T.lessons); s2.has(l) ? s2.delete(l) : s2.add(l); T.lessons = [...s2]; }
+      render();
+    },
+    'test-noexam': () => { ui.test.examId = null; render(); },
+    'test-start': () => { const T = ui.test; startTest(shuffle(testUnits()).slice(0, T.n), T.minutes); },
     'learn-random': () => startLearning(state.settings.lessons, { random: true }),
     'learn-lesson': el => startLearning([el.dataset.lesson], { randomIfDone: true }),
     'learn-practice': () => startLearning(state.settings.lessons, { practice: true }),
@@ -2117,7 +2309,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     'conj-tense': el => {
       const s2 = new Set(conjTenses()); const k = el.dataset.t;
       if (s2.has(k)) { if (s2.size > 1) s2.delete(k); else return toast('Mindestens eine Zeit auswählen'); } else s2.add(k);
-      state.settings.conjTenses = Object.keys(TENSES).filter(x => s2.has(x)); persist(); render();
+      state.settings.conjTenses = ACTIVE_TENSES.filter(x => s2.has(x)); persist(); render();
     },
     'conj-learn': () => startConj(),
     'conj-open': el => { ui.conjOpen = ui.conjOpen === el.dataset.v ? null : el.dataset.v; render(); },
