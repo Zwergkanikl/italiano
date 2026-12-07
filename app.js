@@ -1776,10 +1776,44 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
       </div>
       <input type="search" id="search" placeholder="Suchen …" value="${esc(ui.vocabSearch)}" style="margin-bottom:12px">
       <div class="card" id="vocabList"></div>
-      ${ui.vocabLesson ? `<button class="btn danger block" data-action="delete-lesson">Lektion „${esc(ui.vocabLesson)}“ löschen</button>` : ''}`;
+      ${ui.vocabLesson ? `<button class="btn danger block" data-action="delete-lesson">Lektion „${esc(ui.vocabLesson)}“ löschen</button>` : ''}
+      <div class="section-title">Fertige Listen</div>
+      <div class="card" id="vpacks"><p class="small muted" style="margin:0">Lade …</p></div>`;
     drawVocabList();
+    paintVocabPacks();
     $('#lessonFilter').addEventListener('change', e => { ui.vocabLesson = e.target.value; render(); });
     $('#search').addEventListener('input', e => { ui.vocabSearch = e.target.value; drawVocabList(); });
+  }
+
+  // Fertige Vokabellisten aus dem Ordner vokabeln/ (index.json)
+  let vpackIndex = null;
+  function importVocabText(text, lesson) {
+    const existing = new Set(activeCards().filter(c => c.lesson === lesson).map(c => norm(c.it)));
+    let added = 0; const t = now();
+    for (const r of String(text).split(/\r?\n/).map(parseLine).filter(Boolean)) {
+      if (existing.has(norm(r.it))) continue;
+      const id = uid();
+      state.cards[id] = { id, it: r.it, de: r.de, note: r.note, lesson, created: t + added, updated: t };
+      existing.add(norm(r.it)); added++;
+    }
+    if (added) save();
+    return added;
+  }
+  async function paintVocabPacks() {
+    const box = $('#vpacks');
+    if (!box) return;
+    try {
+      if (!vpackIndex) vpackIndex = await (await fetch('vokabeln/index.json?v=' + Date.now(), { cache: 'no-store' })).json();
+    } catch (e) { box.innerHTML = '<p class="small muted" style="margin:0">Fertige Listen gibt es nur online.</p>'; return; }
+    const lessons = lessonMap();
+    box.innerHTML = vpackIndex.map(pk => {
+      const have = (lessons.get(pk.lesson) || []).length;
+      const done = have >= pk.count;
+      return `<div class="lesson">
+        <div class="info"><div class="name">📦 ${esc(pk.title)}</div><div class="small muted">${plural(pk.count, 'Vokabel', 'Vokabeln')} → Lektion „${esc(pk.lesson)}“${done ? ' · <b style="color:var(--green)">importiert ✓</b>' : ''}</div></div>
+        <button class="btn small ${done ? '' : 'primary'}" data-action="vpack-import" data-file="${esc(pk.file)}" data-lesson="${esc(pk.lesson)}">${done ? 'Aktualisieren' : 'Importieren'}</button>
+      </div>`;
+    }).join('') || '<p class="small muted" style="margin:0">Noch keine fertigen Listen.</p>';
   }
 
   function drawVocabList() {
@@ -2030,7 +2064,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <p style="margin-top:0"><b>iPhone / iPad:</b> In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.</p>
         <p style="margin-bottom:0"><b>PC:</b> In Chrome oder Edge rechts in der Adressleiste auf „App installieren“ klicken.</p>
       </div>
-      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.10</p>`;
+      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.11</p>`;
 
     Push.paint();
     const f = $('#loginForm');
@@ -2109,6 +2143,15 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
       ui.gText = '';
       toast(`${plural(nI, 'Übung', 'Übungen')} importiert${nT ? ` (${plural(nT, 'neues Thema', 'neue Themen')})` : ''}`);
       ui.stoff = 'grammar'; go('vocab');
+    },
+    'vpack-import': async el => {
+      el.disabled = true; el.textContent = 'Lade …';
+      try {
+        const txt = await (await fetch('vokabeln/' + el.dataset.file + '?v=' + Date.now(), { cache: 'no-store' })).text();
+        const n = importVocabText(txt, el.dataset.lesson);
+        toast(n ? `${plural(n, 'Vokabel', 'Vokabeln')} in „${el.dataset.lesson}“` : 'Schon alles drin ✓');
+      } catch (e) { toast('Liste konnte nicht geladen werden. Bist du online?'); }
+      render();
     },
     'gpack-import': async el => {
       el.disabled = true; el.textContent = 'Lade …';

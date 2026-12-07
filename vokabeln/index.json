@@ -1,0 +1,8 @@
+[
+  { "file": "kleidung.txt", "title": "Kleidung", "lesson": "Kleidung", "count": 26 },
+  { "file": "accessori.txt", "title": "Schuhe & Accessoires", "lesson": "Schuhe & Accessoires", "count": 19 },
+  { "file": "biancheria.txt", "title": "Unterwäsche & Nachtwäsche", "lesson": "Unterwäsche", "count": 13 },
+  { "file": "stile.txt", "title": "Muster, Stoffe & Schnitt", "lesson": "Stil & Stoffe", "count": 25 },
+  { "file": "negozio.txt", "title": "Im Kleidergeschäft", "lesson": "Im Kleidergeschäft", "count": 18 },
+  { "file": "tempo.txt", "title": "Zeit: Jahreszeiten, Monate, Tage", "lesson": "Zeit & Kalender", "count": 42 }
+]
