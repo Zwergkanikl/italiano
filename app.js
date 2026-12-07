@@ -981,7 +981,8 @@
         <div class="row">
           ${wrong.length ? `<button class="btn spacer" data-action="s-again">Falsche nochmal</button>` : ''}
           <button class="btn primary spacer" data-action="s-stop">Fertig</button>
-        </div>`;
+        </div>
+        ${state.settings.writing ? `<button class="btn block" style="margin-top:10px" data-action="s-write">✍️ Noch eine kurze Schreibaufgabe?</button>` : ''}`;
       S.lastWrong = wrong.map(r => ({ card: r.card, dir: r.dir }));
     }
 
@@ -1060,6 +1061,7 @@
       's-next': () => commitAndNext(),
       's-stop': () => stop(),
       's-rule': () => { S.showRule = !S.showRule; draw(); },
+      's-write': () => { if (S && S.timer) clearInterval(S.timer); S = null; document.body.classList.remove('in-session'); go('write'); },
       's-tile': el => { if (!S.cur.answered) { S.cur.picked.push(+el.dataset.i); draw(); } },
       's-untile': el => { if (!S.cur.answered) { S.cur.picked.splice(+el.dataset.k, 1); draw(); } },
       's-untile-all': () => { if (!S.cur.answered) { S.cur.picked = []; draw(); } },
@@ -1269,10 +1271,10 @@
 
   function render() {
     if (Session.active()) return; // Session zeichnet sich selbst
-    const tab = { edit: 'vocab', import: 'vocab', scan: 'vocab', gtopic: 'vocab', gimport: 'vocab', conj: 'vocab', exam: 'exams', examEdit: 'exams', test: 'learn', problems: 'learn' }[route] || route;
+    const tab = { edit: 'vocab', import: 'vocab', scan: 'vocab', gtopic: 'vocab', gimport: 'vocab', conj: 'vocab', exam: 'exams', examEdit: 'exams', test: 'learn', problems: 'learn', write: 'learn' }[route] || route;
     $$('#tabbar button').forEach(b => b.classList.toggle('active', b.dataset.to === tab));
     const v = $('#view');
-    const views = { home: viewHome, learn: viewLearn, vocab: viewVocab, edit: viewEdit, import: viewImport, more: viewMore, exams: viewExams, exam: viewExam, examEdit: viewExamEdit, scan: viewScan, gtopic: viewGTopic, gimport: viewGImport, conj: viewConj, test: viewTest, problems: viewProblems };
+    const views = { home: viewHome, learn: viewLearn, vocab: viewVocab, edit: viewEdit, import: viewImport, more: viewMore, exams: viewExams, exam: viewExam, examEdit: viewExamEdit, scan: viewScan, gtopic: viewGTopic, gimport: viewGImport, conj: viewConj, test: viewTest, problems: viewProblems, write: viewWrite };
     (views[route] || viewHome)(v);
     Sync.paint();
   }
@@ -1378,6 +1380,78 @@
           </div>
           <span class="small" style="color:var(--red);font-weight:700">✗ ${u.p.wrong}</span>
         </div>`).join('') : '<div class="empty">Keine Problemwörter – stark! 💪</div>'}</div>`;
+  }
+
+
+  // ---------- Schreibaufgaben (Korrektur über die Claude-App) ----------
+  const WRITE_TASKS = [
+    { t: 'Mein letzter Samstag', a: 'Erzähl in 5–6 Sätzen, was du letzten Samstag gemacht hast. Benutze das Passato prossimo (mit avere und essere).' },
+    { t: 'Mein Morgen', a: 'Beschreib deinen typischen Morgen von Aufwachen bis Schule. Benutze mindestens 4 reflexive Verben (mi sveglio, mi alzo …).' },
+    { t: 'Im Kleidergeschäft', a: 'Schreib einen kurzen Dialog zwischen dir und einer Verkäuferin (la commessa): Kleidungsstück, Farbe, Größe, Preis.' },
+    { t: 'Was trägt sie?', a: 'Beschreib in 5 Sätzen, was eine Person heute trägt. Achte auf die Farbadjektive (Angleichung, unveränderliche Farben).' },
+    { t: 'Verabredung', a: 'Schreib eine Nachricht an eine Freundin oder einen Freund: Ihr trefft euch. Nenne Tag, Uhrzeit und Ort.' },
+    { t: 'Freizeit', a: 'Was machst du gern in deiner Freizeit, was gar nicht? Benutze piacere (mi piace / mi piacciono) und mindestens zwei Verneinungen (non … mai, non … niente …).' },
+    { t: 'Meine Lieblingsjahreszeit', a: 'Beschreib deine Lieblingsjahreszeit: Monate, Wetter, was du dann machst und anziehst.' },
+    { t: 'Ein toller Abend', a: 'Erzähl von einem schönen Abend (una bella serata): Wo warst du, mit wem, was habt ihr gemacht? Passato prossimo!' },
+    { t: 'Sport', a: 'Treibst du Sport? Schreib, wie oft, wann und warum (oder warum nicht). Benutze Uhrzeiten und Wochentage.' },
+    { t: 'Was ich nie mache', a: 'Schreib 5 Sätze über Dinge, die du nie oder nicht mehr machst. Benutze die mehrteilige Verneinung (non … mai, non … più, non … nessuno …).' },
+    { t: 'Freies Thema', a: 'Schreib 5–8 Sätze über ein Thema deiner Wahl.' }
+  ];
+  const WRITE_KEY = 'italiano.write';
+  const writeState = () => { try { return JSON.parse(localStorage.getItem(WRITE_KEY)) || null; } catch (e) { return null; } };
+  const saveWrite = w => localStorage.setItem(WRITE_KEY, JSON.stringify(w));
+  function newWriteTask() {
+    const old = writeState();
+    let i; do { i = Math.floor(Math.random() * WRITE_TASKS.length); } while (old && WRITE_TASKS.length > 1 && i === old.i);
+    const pool = activeCards().filter(c => !state.settings.lessons.length || state.settings.lessons.includes(c.lesson))
+      .map(c => String(c.it).split(';')[0].trim()).filter(w => w.split(' ').length <= 3);
+    const words = shuffle([...new Set(pool)]).slice(0, 4);
+    const w = { i, words, text: '' };
+    saveWrite(w);
+    return w;
+  }
+  function writePrompt(w) {
+    const task = WRITE_TASKS[w.i];
+    return `Ich bin Schüler (12. Klasse, Bayern) und lerne Italienisch auf Niveau A1–A2.
+Schreibaufgabe: „${task.t}“ – ${task.a}${w.words.length ? `\nDiese Wörter sollte ich benutzen: ${w.words.join(', ')}` : ''}
+
+Mein Text:
+${w.text.trim()}
+
+Bitte:
+1. Schreib den korrigierten Text.
+2. Liste jeden Fehler einzeln auf: falsch → richtig, mit einer kurzen Erklärung auf Deutsch.
+3. Gib eine Note von 1 bis 6 (wie am bayerischen Gymnasium) und einen Satz Feedback.
+4. Gib mir am Ende 3–5 Wörter oder Formen zum Üben, jede in einer Zeile im Format „italienisch - deutsch“, damit ich sie in meine Vokabel-App einfügen kann.`;
+  }
+  function viewWrite(v) {
+    setTitle('Schreiben');
+    const w = writeState() || newWriteTask();
+    const task = WRITE_TASKS[w.i] || WRITE_TASKS[0];
+    const canShare = !!navigator.share;
+    v.innerHTML = `
+      <div class="card">
+        <div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.06em">✍️ Schreibaufgabe</div>
+        <h2 style="margin:6px 0 6px">${esc(task.t)}</h2>
+        <p style="margin:0 0 10px">${esc(task.a)}</p>
+        ${w.words.length ? `<div class="small muted" style="margin-bottom:6px">Benutze diese Wörter:</div><div class="chips">${w.words.map(x => `<span class="chip on">${esc(x)}</span>`).join('')}</div>` : ''}
+        <button class="btn small" style="margin-top:12px" data-action="write-new">🎲 Andere Aufgabe</button>
+      </div>
+      <div class="card">
+        <textarea id="wText" lang="it" placeholder="Scrivi qui …" style="min-height:220px;font-family:inherit;font-size:16px">${esc(w.text)}</textarea>
+        <div class="row small muted" style="margin-top:6px"><span class="spacer" id="wCount"></span><span>wird automatisch gespeichert</span></div>
+        <div class="accents">${['à', 'è', 'é', 'ì', 'ò', 'ù'].map(a => `<button data-action="write-accent" data-ch="${a}">${a}</button>`).join('')}</div>
+      </div>
+      <div class="card">
+        <button class="btn primary block big" data-action="write-send">📋 Kopieren & Claude öffnen</button>
+        ${canShare ? `<button class="btn block" style="margin-top:10px" data-action="write-share">Teilen … (z. B. direkt an Claude)</button>` : ''}
+        <p class="small muted" style="margin:10px 2px 0">Dein Text wird mit einer Korrektur-Anweisung kopiert. In der Claude-App ins Eingabefeld tippen → <b>Einsetzen</b> → senden. Die Wörter zum Üben am Ende kannst du unter Stoff → Liste importieren einfügen.</p>
+        <textarea id="wFallback" readonly style="display:none;margin-top:10px;min-height:140px"></textarea>
+      </div>`;
+    const ta = $('#wText'), cnt = () => { const n = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0; $('#wCount').textContent = `${n} ${n === 1 ? 'Wort' : 'Wörter'}`; };
+    ta.addEventListener('input', () => { const cur = writeState() || w; cur.text = ta.value; saveWrite(cur); cnt(); });
+    ta.addEventListener('focus', () => { ui.writeFocus = true; });
+    cnt();
   }
 
   // ---------- Probe-Schulaufgabe einstellen ----------
@@ -1610,6 +1684,10 @@
              <p class="small muted" style="margin:8px 2px 14px">Alles gelernt! Hier kommt Zufälliges aus deiner Auswahl. Richtig → bleibt, falsch → Fach 1.</p>`}
         <button class="btn block" data-action="learn-practice" ${allCount ? '' : 'disabled'}>Alles abfragen: ${allCount}</button>
         <p class="small muted" style="margin:8px 2px 0">Fragt alles aus der Auswahl ab, egal ob fällig.</p>
+      </div>
+      <div class="card">
+        <label class="check"><input type="checkbox" id="writeOn" ${st.writing ? 'checked' : ''}><span><b>✍️ Schreibaufgaben</b><br><span class="small muted">kurze Texte schreiben, Korrektur über die Claude-App</span></span></label>
+        ${st.writing ? `<button class="btn block" style="margin-top:10px" data-action="go" data-to="write">✍️ Schreibaufgabe öffnen</button>` : ''}
       </div>
       <div class="card">
         <button class="btn block big" data-action="go" data-to="test" style="margin-bottom:10px">📝 Probe-Schulaufgabe</button>
@@ -2245,7 +2323,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <p style="margin-top:0"><b>iPhone / iPad:</b> In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.</p>
         <p style="margin-bottom:0"><b>PC:</b> In Chrome oder Edge rechts in der Adressleiste auf „App installieren“ klicken.</p>
       </div>
-      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.10</p>`;
+      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.11</p>`;
 
     Push.paint();
     const f = $('#loginForm');
@@ -2283,6 +2361,29 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     speak: el => speak(el.dataset.text),
     'learn-now': () => startLearning(state.settings.lessons, { randomIfDone: true }),
     'quick': () => startQuick(),
+    'write-new': () => { newWriteTask(); render(); },
+    'write-accent': el => {
+      const ta = $('#wText'); if (!ta) return;
+      const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
+      ta.value = ta.value.slice(0, a) + el.dataset.ch + ta.value.slice(b);
+      ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(a + 1, a + 1);
+    },
+    'write-send': async () => {
+      const w = writeState();
+      if (!w || !w.text.trim()) return toast('Schreib zuerst deinen Text');
+      const text = writePrompt(w);
+      const showFallback = () => { const fb = $('#wFallback'); if (!fb) return; fb.style.display = 'block'; fb.value = text; fb.focus(); fb.select(); toast('Bitte den markierten Text selbst kopieren'); };
+      // Kopieren und Öffnen im selben Tipp – sonst blockiert iOS das Öffnen
+      let pr;
+      try { pr = navigator.clipboard.writeText(text); } catch (e) { return showFallback(); }
+      window.open('https://claude.ai/new', '_blank');
+      pr.then(() => toast('Kopiert ✓ – in Claude einfügen')).catch(showFallback);
+    },
+    'write-share': async () => {
+      const w = writeState();
+      if (!w || !w.text.trim()) return toast('Schreib zuerst deinen Text');
+      try { await navigator.share({ text: writePrompt(w) }); } catch (e) { /* abgebrochen */ }
+    },
     'problems-learn': () => startProblems(),
     'exam-test': el => { ui.test = { lessons: [], content: 'both', n: 20, minutes: 20, examId: el.dataset.id }; go('test'); },
     'test-set': el => { const T = ui.test; const k = el.dataset.k; T[k] = (k === 'n' || k === 'minutes') ? +el.dataset.v : el.dataset.v; render(); },
@@ -2540,6 +2641,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
   document.addEventListener('keydown', e => Session.key(e));
   document.addEventListener('change', e => {
     if (e.target && e.target.id === 'conjAuto') { state.settings.conjAuto = e.target.checked; persist(); toast('Gespeichert'); }
+    if (e.target && e.target.id === 'writeOn') { state.settings.writing = e.target.checked; persist(); render(); }
   });
 
   // ================= Start =================
