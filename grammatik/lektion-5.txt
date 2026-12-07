@@ -1,0 +1,362 @@
+# 5.1 Die Uhrzeit
+Lektion: Lektion 5
+## Erklärung
+**Che ora è? / Che ore sono?** = Wie spät ist es?
+- Ab 2 Uhr mit **Sono le …**: Sono le nove.
+- 1 Uhr, 12 Uhr, 24 Uhr mit **È …**: È l'una. / È mezzogiorno. / È mezzanotte.
+- Minuten mit **e** (nach) und **meno** (vor): le nove e cinque, le dieci meno venti
+- **e un quarto** = Viertel nach, **e mezzo/a** = halb, **meno un quarto** = Viertel vor
+- Offiziell (Zug, Radio, TV) mit 24 Stunden: Sono le venti e trentatré.
+**A che ora?** = Um wie viel Uhr? → **alle** nove, **all'**una, **a** mezzogiorno, **a** mezzanotte
+Dauer:
+un quarto d'ora | 15 Minuten
+mezz'ora | 30 Minuten
+tre quarti d'ora | 45 Minuten
+- **fra** mezz'ora = in einer halben Stunde, **da** tre quarti d'ora = seit einer Dreiviertelstunde
+- in anticipo = zu früh, puntuale / in orario = pünktlich, in ritardo = zu spät, avere fretta = es eilig haben
+## Übungen
+lücke: 9:00 – ___ le nove. = Sono
+wahl: 13:00 (umgangssprachlich) | È l'una. | Sono le una. | È le una. = È l'una.
+lücke: 12:00 – È ___. (Mittag) = mezzogiorno
+übersetze: Es ist Viertel nach neun. = Sono le nove e un quarto.; Sono le nove e quindici.
+übersetze: Es ist halb zehn. = Sono le nove e mezza.; Sono le nove e mezzo.; Sono le nove e trenta.
+übersetze: Es ist zwanzig vor zehn. = Sono le dieci meno venti.; Sono le nove e quaranta.
+wahl: 9:45 | Sono le dieci meno un quarto. | Sono le nove meno un quarto. | Sono le dieci e un quarto. = Sono le dieci meno un quarto.
+übersetze: Um acht Uhr. = Alle otto.
+übersetze: Um ein Uhr. = All'una.
+übersetze: Um Mitternacht. = A mezzanotte.
+lücke: Arriviamo ___ mezz'ora! (in einer halben Stunde) = fra; tra
+wahl: 45 Minuten | tre quarti d'ora | un quarto d'ora | mezz'ora = tre quarti d'ora
+wahl: Termin um 16:00, er kommt um 16:15. Lui è … | in ritardo | in anticipo | puntuale = in ritardo
+ordne: Um wie viel Uhr gehst du zur Arbeit? = A che ora vai al lavoro?
+
+# 5.2–5.3 Tage, Monate und Datum
+Lektion: Lektion 5
+## Erklärung
+- Tageszeiten: la mattina (morgens), a mezzogiorno, nel pomeriggio, la sera, la notte, a mezzanotte
+- l'altro ieri, ieri, oggi, domani, dopodomani, la settimana scorsa / prossima
+- Wochentage sind maskulin, außer **la domenica**.
+- **Ohne Artikel** = ein bestimmter Tag: Venerdì vado al cinema. **Mit il oder di** = jeden: **Il** venerdì / **Di** venerdì va al cinema (freitags).
+- Monate sind maskulin und meist ohne Artikel: **a / in** settembre, aber **nel mese di** settembre.
+- Jahreszeiten mit **in**: in primavera, in autunno; auch **d'estate**, **d'inverno**.
+- Datum: **Artikel + Grundzahl**, keine Präposition: **il** 25 aprile = am 25. April. Nur der Erste: **il primo** settembre.
+- Fragen: Che giorno è oggi? – Oggi è martedì. / Quanti ne abbiamo oggi? – Oggi è il 10 marzo. / In che anno? – **Nel** 2006.
+## Übungen
+übersetze: am 25. April = il 25 aprile; il venticinque aprile
+lücke: Oggi è il ___ settembre. (der 1.) = primo
+wahl: Freitags geht sie immer ins Kino. | Il venerdì va sempre al cinema. | Venerdì va sempre al cinema. | Al venerdì va sempre al cinema. = Il venerdì va sempre al cinema.
+wahl: Welcher Wochentag ist feminin? | domenica | sabato | lunedì = domenica
+lücke: ___ primavera (im Frühling) = in
+wahl: im September | a settembre | il settembre | al settembre = a settembre
+übersetze: übermorgen = dopodomani
+übersetze: letzte Woche = la settimana scorsa
+übersetze: nachmittags = nel pomeriggio
+lücke: In che anno? – ___ 2006. = Nel
+übersetze: Ich bin am 17. August geboren. = Sono nato il 17 agosto.; Sono nata il 17 agosto.; Sono nato il diciassette agosto.; Sono nata il diciassette agosto.
+ordne: Den Wievielten haben wir heute? = Quanti ne abbiamo oggi?
+
+# 5.4 Reflexive Verben
+Lektion: Lektion 5
+## Erklärung
+Reflexivpronomen + Verb:
+io | mi alzo
+tu | ti alzi
+lui/lei | si alza
+noi | ci alziamo
+voi | vi alzate
+loro | si alzano
+- Nicht immer wie im Deutschen reflexiv: mi alzo = ich stehe auf, mi chiamo = ich heiße.
+- **Stellung:** Das Pronomen steht **vor dem konjugierten Verb**: Hannah **si sveglia** tardi. **non** steht davor: Hannah **non si sbriga**.
+- **Infinitiv:** Das Pronomen wird **angehängt**, das -e fällt weg: prima di vestir**si**, volete allenar**vi**.
+- **Mit Modalverb** (potere, dovere, volere, sapere) gehen beide: Hannah **deve sbrigarsi**. = Hannah **si deve sbrigare**.
+- Passato prossimo **immer mit essere**: Hannah **si è alzata**.
+## Übungen
+konjugiere: alzarsi (presente)
+konjugiere: vestirsi (presente)
+konjugiere: chiedersi (presente)
+konjugiere: sentirsi (presente)
+lücke: Il fine settimana Hannah ___ sempre tardi. (svegliarsi) = si sveglia
+lücke: Hannah non ___. (sbrigarsi) = si sbriga
+lücke: Volete fare jogging e ___ un po'? (allenarsi, voi) = allenarvi
+übersetze: Hannah muss sich beeilen. = Hannah deve sbrigarsi.; Hannah si deve sbrigare.
+übersetze: Ben will nicht aufstehen. = Ben non vuole alzarsi.; Ben non si vuole alzare.
+wahl: Bevor Hannah sich anzieht, … | Prima di vestirsi … | Prima di si vestire … | Prima di vestirse … = Prima di vestirsi …
+
+# Reflexive Verben: Wörterbuch
+Lektion: Lektion 5
+## Erklärung
+Die wichtigsten reflexiven Verben aus dem Heft. Im Wörterbuch steht immer der Infinitiv mit **-si**.
+## Übungen
+übersetze: heißen = chiamarsi
+übersetze: aufwachen = svegliarsi
+übersetze: aufstehen = alzarsi
+übersetze: sich waschen = lavarsi
+übersetze: sich duschen = farsi la doccia
+übersetze: sich schminken = truccarsi
+übersetze: sich kämmen = pettinarsi
+übersetze: sich anziehen = vestirsi
+übersetze: sich beeilen = sbrigarsi
+übersetze: sich erinnern = ricordarsi
+übersetze: trainieren = allenarsi
+übersetze: sich setzen = sedersi
+übersetze: Spaß haben, sich amüsieren = divertirsi
+übersetze: einschlafen = addormentarsi
+übersetze: sich ausruhen = riposarsi
+übersetze: anhalten = fermarsi
+übersetze: sich aufwärmen = riscaldarsi
+übersetze: sich verlieben in = innamorarsi di
+
+# 5.4.2 Imperativ der reflexiven Verben
+Lektion: Lektion 5
+## Erklärung
+**Bejaht:** Das Pronomen wird **angehängt**.
+tu | Alza**ti**!
+noi | Vestiamo**ci**!
+voi | Sbrigate**vi**!
+**Verneint:**
+- tu: **non + Infinitiv**: Non alzar**ti**! (oder: Non **ti** alzare!)
+- noi / voi: non + Imperativ: Non vestiamoci! (Non ci vestiamo!), Non sbrigatevi! (Non vi sbrigate!)
+- Höflichkeitsform (Lei): Pronomen **davor**: Signora, **si** alzi! / Non **si** alzi!
+- Einsilbige Verben verdoppeln den Konsonanten: Fa**tti** la doccia! (Dusch dich!)
+## Übungen
+übersetze: Hannah, steh auf! = Hannah, alzati!; Hannah alzati!; Alzati!
+übersetze: Ziehen wir uns an! = Vestiamoci!
+übersetze: Beeilt euch! = Sbrigatevi!
+übersetze: Steh nicht auf! (tu) = Non alzarti!; Non ti alzare!
+übersetze: Beeilt euch nicht! = Non sbrigatevi!; Non vi sbrigate!
+lücke: Signora Neumann, ___ alzi! = si
+lücke: Ziehen wir uns nicht an! – Non ___! = vestiamoci; ci vestiamo
+wahl: Dusch dich! | Fatti la doccia! | Fati la doccia! | Ti fa la doccia! = Fatti la doccia!
+
+# 5.5 uscire und riuscire
+Lektion: Lektion 5
+## Erklärung
+io | esco – riesco
+tu | esci – riesci
+lui/lei | esce – riesce
+noi | usciamo – riusciamo
+voi | uscite – riuscite
+loro | escono – riescono
+- **noi** und **voi** wie der Infinitiv (mit **u**), sonst wird **u → e**.
+- usciamo, riusciamo: das **i** wird nicht gesprochen.
+- **riuscire a** fare qualcosa = es schaffen, etwas zu tun.
+## Übungen
+konjugiere: uscire (presente)
+konjugiere: riuscire (presente) = riesco, riesci, riesce, riusciamo, riuscite, riescono
+lücke: Stasera ___ con i miei amici. (uscire, io) = esco
+lücke: Noi ___ alle otto. (uscire) = usciamo
+lücke: Non ___ a dormire. (riuscire, io) = riesco
+lücke: Loro ___ a finire i compiti. (riuscire) = riescono
+wahl: es schaffen, etwas zu tun | riuscire a fare qualcosa | riuscire di fare qualcosa | riuscire fare qualcosa = riuscire a fare qualcosa
+übersetze: Geht ihr heute Abend aus? = Uscite stasera?
+
+# 5.6–5.7 molto, poco, troppo und -issimo
+Lektion: Lektion 5
+## Erklärung
+- **molto** (sehr), **poco** (wenig), **troppo** (zu) vor Adjektiven sind Adverbien und **unveränderlich**: Le ragazze sono **molto** simpatiche.
+- **Absoluter Superlativ** = sehr …, ohne Vergleich: Stamm + **-issimo, -issima, -issimi, -issime**: bello → bellissimo, elegante → elegantissimo
+- Adjektive auf **-co / -go** bekommen ein **h**: ricco → ricchissimo, lungo → lunghissimo (aber: simpatico → simpaticissimo)
+- Auch Verdopplung geht: piano piano = ganz langsam
+## Übungen
+lücke: Questo vestito è ___. (bello, sehr) = bellissimo
+lücke: una signora ___ (ricca, sehr) = ricchissima
+lücke: un vestito ___ (lungo, sehr) = lunghissimo
+lücke: Le gonne sono ___. (bello, sehr) = bellissime
+wahl: Die Mädchen sind sehr nett. | Le ragazze sono molto simpatiche. | Le ragazze sono molte simpatiche. | Le ragazze sono molta simpatiche. = Le ragazze sono molto simpatiche.
+übersetze: Es ist zu anstrengend. = È troppo faticoso.
+wahl: sehr sympathisch | simpaticissimo | simpatichissimo | simpaticoissimo = simpaticissimo
+übersetze: ganz langsam = piano piano
+
+# 5.8 Farbadjektive
+Lektion: Lektion 5
+## Erklärung
+- Farbadjektive stehen **immer hinter** dem Substantiv: una gonna **rossa**.
+- Die meisten sind **veränderlich**: rosso/a/i/e, azzurro, giallo, grigio, nero; verde → verdi; **bianco, bianca, bianchi, bianche**
+- **Unveränderlich:** blu, viola, beige, rosa, arancione, marrone (arancione und marrone hört man auch angeglichen)
+- Auch unveränderlich, wenn ein Wort dazukommt: grigio **chiaro**, rosso **fuoco**
+## Übungen
+lücke: Guarda questa gonna ___. (rot) = rossa
+lücke: Prendo la gonna ___. (blau) = blu
+lücke: le camicette ___ (weiß) = bianche
+lücke: i pantaloni ___ (schwarz) = neri
+lücke: le gonne ___ (rosa) = rosa
+lücke: queste gonne rosso ___ (feuerrot) = fuoco
+wahl: ein hellgraues T-Shirt | una maglietta grigio chiaro | una maglietta grigia chiara | una grigia chiara maglietta = una maglietta grigio chiaro
+wahl: die grünen Röcke | le gonne verdi | le gonne verde | le verdi gonne = le gonne verdi
+übersetze: Ich nehme den blauen Rock. = Prendo la gonna blu.
+
+# 5.9 bello und buono
+Lektion: Lektion 5
+## Erklärung
+**bello vor dem Substantiv** richtet sich nach dem bestimmten Artikel:
+il cappello | il **bel** cappello
+l'anello | il **bell'**anello
+lo stivale | il **bello** stivale
+i cappelli | i **bei** cappelli
+gli anelli / gli stivali | i **begli** anelli / stivali
+la gonna / l'amica | la **bella** gonna / la **bell'**amica
+le gonne | le **belle** gonne
+**Nach dem Verb** die normalen Formen bello, bella, belli, belle: Il cappello è bello.
+**buono vor dem Substantiv** richtet sich nach dem unbestimmten Artikel: un **buon** prezzo, un **buono** stivale, una **buona** ragazza, una **buon'**amica
+## Übungen
+lücke: il ___ cappello = bel
+lücke: il ___ anello = bell'
+lücke: il ___ stivale = bello
+lücke: i ___ cappelli = bei
+lücke: i ___ stivali = begli
+lücke: i ___ amici = begli
+lücke: la ___ amica = bell'
+lücke: I cappelli sono ___. = belli
+lücke: un ___ prezzo (buono) = buon
+lücke: una ___ idea (buono) = buon'
+wahl: Die Stiefel sind schön. | Gli stivali sono belli. | Gli stivali sono begli. | I stivali sono belli. = Gli stivali sono belli.
+
+# 5.10 Die mehrteilige Verneinung
+Lektion: Lektion 5
+## Erklärung
+**non** + (Pronomen +) Verb + zweiter Teil: Questo **non** mi piace **per niente**.
+non … niente | nichts
+non … per niente | ganz und gar nicht
+non … mai | nie
+non … mai niente | nie etwas
+non … nessuno | niemand
+non … più | nicht mehr
+non … ancora | noch nicht
+non … affatto / proprio | überhaupt nicht
+non … mica | wohl nicht
+non … neanche / nemmeno / neppure | auch nicht, nicht einmal
+non … né … né | weder … noch
+non … nessun / nessuna | kein, überhaupt kein
+- **nessuno / niente am Satzanfang**: nur einfach verneint: **Nessuno** viene alla festa.
+- **Passato prossimo:** più, ancora, mai stehen **zwischen** Hilfsverb und Partizip: Non mi è **mai** piaciuta. nessuno und (per) niente stehen **nach** dem Partizip: Non ho visto **nessuno**.
+## Übungen
+übersetze: Ich sehe niemanden. = Non vedo nessuno.
+übersetze: Das gefällt mir ganz und gar nicht. = Questo non mi piace per niente.; Non mi piace per niente.
+lücke: Luca non dice ___ niente. (nie etwas) = mai
+lücke: Non voglio ___ fare shopping. (nicht mehr) = più
+lücke: Non sei ___ andata in quel negozio. (noch nicht) = ancora
+lücke: Non porto né gonne rosse ___ giacche rosse. (weder … noch) = né
+lücke: Ben non viene ___. (wohl nicht) = mica
+wahl: Niemand kommt zum Fest. | Nessuno viene alla festa. | Nessuno non viene alla festa. | Non nessuno viene alla festa. = Nessuno viene alla festa.
+wahl: Dieser Rock hat mir nie gefallen. | Questa gonna non mi è mai piaciuta. | Questa gonna mai non mi è piaciuta. | Questa gonna non mai mi è piaciuta. = Questa gonna non mi è mai piaciuta.
+übersetze: Ich habe überhaupt keine Lust, die Hausaufgaben zu machen. = Non ho nessuna voglia di fare i compiti.
+ordne: Ich spreche mit niemandem. = Non parlo con nessuno.
+ordne: Ich habe niemanden gesehen. = Non ho visto nessuno.
+
+# 5.11 Passato prossimo
+Lektion: Lektion 5
+## Erklärung
+**Hilfsverb avere oder essere (Präsens) + Partizip Perfekt** = abgeschlossene Handlung in der Vergangenheit.
+-are | -ato (andare → andato)
+-ere | -uto (vendere → venduto)
+-ire | -ito (uscire → uscito)
+- **avere** bei transitiven Verben (mit Objekt): **Ho trovato** Ornella. Das Partizip bleibt **unverändert**.
+- **essere** bei intransitiven Verben (ohne Objekt): È **arrivata** una DJ. Das Partizip wird **angeglichen**: andato/a, andati/e.
+- Gemischte Gruppe → männliche Form: Hannah, Ornella e Ben sono andat**i** a scuola.
+- **Reflexive Verben immer mit essere**: Hannah **si è alzata**.
+- Mit **essere** (anders als im Deutschen): piacere, costare, bastare, durare: Mi è **piaciuta** la giacca.
+- Mit **avere** (im Deutschen „sein“): camminare, girare, correre, viaggiare, saltare, nuotare, sciare: **Abbiamo camminato** tutto il giorno.
+- correre und saltare mit **Ziel** → essere: Ben **è corso** a casa.
+## Übungen
+konjugiere: cercare (passato prossimo)
+konjugiere: arrivare (passato prossimo)
+konjugiere: andare (passato prossimo)
+lücke: Ieri ___ passato una serata speciale. (noi) = abbiamo
+lücke: Prima ___ andati a mangiare la pizza. (noi) = siamo
+lücke: In discoteca tutti ___ ballato. (loro) = hanno
+lücke: Hannah si è ___ alle sei. (alzarsi) = alzata
+lücke: La giacca mi è ___ subito. (piacere) = piaciuta
+lücke: La giacca è ___ 55 euro. (costare) = costata
+wahl: Wir sind den ganzen Tag gelaufen. | Abbiamo camminato tutto il giorno. | Siamo camminati tutto il giorno. | Siamo camminato tutto il giorno. = Abbiamo camminato tutto il giorno.
+wahl: Ornella ist mit dem Zug gereist. | Ornella ha viaggiato in treno. | Ornella è viaggiata in treno. | Ornella ha viaggiata in treno. = Ornella ha viaggiato in treno.
+übersetze: Hannah und Ben sind zur Schule gegangen. = Hannah e Ben sono andati a scuola.
+übersetze: Nach der Schule ist Ben nach Hause gelaufen. = Dopo scuola Ben è corso a casa.
+
+# 5.11 Unregelmäßige Partizipien
+Lektion: Lektion 5
+## Erklärung
+**Verben auf -ere:** chiedere → chiesto, chiudere → chiuso, leggere → letto, mettere → messo, nascere → nato, piacere → piaciuto, perdere → perso, prendere → preso, rimanere → rimasto, rispondere → risposto, scendere → sceso, scrivere → scritto, spegnere → spento, spendere → speso, vedere → visto, vivere → vissuto
+**Verben auf -ire:** aprire → aperto, dire → detto, morire → morto, offrire → offerto, venire → venuto
+**Sonstige:** bere → bevuto, essere → stato, fare → fatto, proporre → proposto
+## Übungen
+lücke: chiedere → ___ = chiesto
+lücke: chiudere → ___ = chiuso
+lücke: leggere → ___ = letto
+lücke: mettere → ___ = messo
+lücke: nascere → ___ = nato
+lücke: piacere → ___ = piaciuto
+lücke: perdere → ___ = perso
+lücke: prendere → ___ = preso
+lücke: rimanere → ___ = rimasto
+lücke: rispondere → ___ = risposto
+lücke: scendere → ___ = sceso
+lücke: scrivere → ___ = scritto
+lücke: spegnere → ___ = spento
+lücke: spendere → ___ = speso
+lücke: vedere → ___ = visto
+lücke: vivere → ___ = vissuto
+lücke: aprire → ___ = aperto
+lücke: dire → ___ = detto
+lücke: morire → ___ = morto
+lücke: offrire → ___ = offerto
+lücke: venire → ___ = venuto
+lücke: bere → ___ = bevuto
+lücke: essere → ___ = stato
+lücke: fare → ___ = fatto
+lücke: proporre → ___ = proposto
+
+# Modalverben: volere, potere, dovere
+Lektion: Lektion 5
+## Erklärung
+io | voglio – posso – devo
+tu | vuoi – puoi – devi
+lui/lei | vuole – può – deve
+noi | vogliamo – possiamo – dobbiamo
+voi | volete – potete – dovete
+loro | vogliono – possono – devono
+- Nach dem Modalverb steht der **Infinitiv**: Voglio uscire. Devo studiare.
+- **offrire** (anbieten) ist regelmäßig: offro, offri, offre, offriamo, offrite, offrono.
+## Übungen
+konjugiere: volere (presente)
+konjugiere: potere (presente)
+konjugiere: dovere (presente)
+lücke: ___ venire anche tu? (potere, tu) = Puoi
+lücke: Noi ___ studiare. (dovere) = dobbiamo
+lücke: Loro ___ una pizza. (volere) = vogliono
+lücke: Ti ___ un caffè. (offrire, io) = offro
+
+# piacere
+Lektion: Lektion 5
+## Erklärung
+Das, was gefällt, ist das **Subjekt**. Danach richtet sich das Verb:
+- Singular: Mi **piace** la pizza. = Ich mag Pizza.
+- Plural: Mi **piacciono** le farfalle. = Ich mag Farfalle.
+- Mi **piaci**. / Tu mi piaci. = Du gefällst mir.
+- Passato prossimo mit **essere**, Partizip richtet sich nach dem, was gefällt: Mi è **piaciuta** la pizza. Mi sono **piaciute** le farfalle.
+## Übungen
+lücke: Mi ___ la pizza. = piace
+lücke: Mi ___ le farfalle. = piacciono
+lücke: Mi è ___ la pizza. = piaciuta
+lücke: Mi sono ___ le farfalle. = piaciute
+übersetze: Du gefällst mir. = Mi piaci.; Tu mi piaci.
+wahl: Ich mag Spaghetti. | Mi piacciono gli spaghetti. | Mi piace gli spaghetti. | Io piaccio gli spaghetti. = Mi piacciono gli spaghetti.
+
+# Possessivbegleiter
+Lektion: Lektion 5
+## Erklärung
+**Mit Artikel**, das Possessiv richtet sich nach dem **Besitz** (nicht nach dem Besitzer):
+mein | il mio, la mia, i miei, le mie
+dein | il tuo, la tua, i tuoi, le tue
+sein / ihr | il suo, la sua, i suoi, le sue
+unser | il nostro, la nostra, i nostri, le nostre
+euer | il vostro, la vostra, i vostri, le vostre
+ihr (Pl.) | il loro, la loro, i loro, le loro
+- **loro** ist unveränderlich.
+## Übungen
+lücke: ___ amici (meine) = i miei
+lücke: ___ libro (dein) = il tuo
+lücke: ___ fratelli (seine) = i suoi
+lücke: ___ casa (unser) = la nostra
+lücke: ___ genitori (ihre, von mehreren) = i loro
+lücke: ___ amiche (meine) = le mie
+wahl: euer Lehrer | il vostro professore | il vostri professore | i vostro professore = il vostro professore

@@ -112,13 +112,13 @@
     tenere: 'tengo tieni tiene teniamo tenete tengono', salire: 'salgo sali sale saliamo salite salgono', scegliere: 'scelgo scegli sceglie scegliamo scegliete scelgono',
     piacere: 'piaccio piaci piace piacciamo piacete piacciono', tradurre: 'traduco traduci traduce traduciamo traducete traducono',
     morire: 'muoio muori muore moriamo morite muoiono', sedere: 'siedo siedi siede sediamo sedete siedono', togliere: 'tolgo togli toglie togliamo togliete tolgono',
-    porre: 'pongo poni pone poniamo ponete pongono', produrre: 'produco produci produce produciamo producete producono'
+    porre: 'pongo poni pone poniamo ponete pongono', proporre: 'propongo proponi propone proponiamo proponete propongono', riuscire: 'riesco riesci riesce riusciamo riuscite riescono', produrre: 'produco produci produce produciamo producete producono'
   };
-  const IMPF_STEM = { fare: 'fac', dire: 'dic', bere: 'bev', tradurre: 'traduc', produrre: 'produc', porre: 'pon' };
+  const IMPF_STEM = { fare: 'fac', dire: 'dic', bere: 'bev', tradurre: 'traduc', produrre: 'produc', porre: 'pon', proporre: 'propon' };
   const IRR_FUT = {
     essere: 'sar', avere: 'avr', andare: 'andr', fare: 'far', dare: 'dar', stare: 'star', venire: 'verr', volere: 'vorr', potere: 'potr',
     dovere: 'dovr', sapere: 'sapr', vedere: 'vedr', vivere: 'vivr', bere: 'berr', rimanere: 'rimarr', tenere: 'terr', dire: 'dir',
-    cadere: 'cadr', tradurre: 'tradurr', produrre: 'produrr', porre: 'porr'
+    cadere: 'cadr', tradurre: 'tradurr', produrre: 'produrr', porre: 'porr', proporre: 'proporr'
   };
   const PART = {
     essere: 'stato', fare: 'fatto', dire: 'detto', prendere: 'preso', mettere: 'messo', vedere: 'visto', leggere: 'letto', scrivere: 'scritto',
@@ -126,7 +126,7 @@
     nascere: 'nato', morire: 'morto', scendere: 'sceso', perdere: 'perso', vivere: 'vissuto', correre: 'corso', decidere: 'deciso',
     offrire: 'offerto', ridere: 'riso', spendere: 'speso', accendere: 'acceso', succedere: 'successo', piacere: 'piaciuto',
     conoscere: 'conosciuto', vincere: 'vinto', spegnere: 'spento', scegliere: 'scelto', tradurre: 'tradotto', rompere: 'rotto',
-    piangere: 'pianto', dipingere: 'dipinto', produrre: 'prodotto', porre: 'posto', togliere: 'tolto', muovere: 'mosso', soffrire: 'sofferto',
+    piangere: 'pianto', dipingere: 'dipinto', produrre: 'prodotto', porre: 'posto', proporre: 'proposto', togliere: 'tolto', muovere: 'mosso', soffrire: 'sofferto',
     discutere: 'discusso', dividere: 'diviso', esprimere: 'espresso', giungere: 'giunto', nascondere: 'nascosto', ottenere: 'ottenuto',
     raggiungere: 'raggiunto', sorridere: 'sorriso', uccidere: 'ucciso', apparire: 'apparso', coprire: 'coperto', scoprire: 'scoperto'
   };
@@ -1986,7 +1986,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <p style="margin-top:0"><b>iPhone / iPad:</b> In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.</p>
         <p style="margin-bottom:0"><b>PC:</b> In Chrome oder Edge rechts in der Adressleiste auf „App installieren“ klicken.</p>
       </div>
-      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.9</p>`;
+      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.9.1</p>`;
 
     Push.paint();
     const f = $('#loginForm');
