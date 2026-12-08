@@ -350,6 +350,9 @@
     return { ok: false };
   }
 
+  // Verrät der Hinweis etwas über die italienische Lösung? (Partizip, Formen, Geschlecht …) → erst nach dem Antworten zeigen
+  const revealsAnswer = note => /partizip|unveränderlich|unveraenderlich|feminin|maskulin|abkürzung|plural|pl\.|nur singular|präposition|relativpronomen|adjektiv/i.test(note) || note.includes(',');
+
   // ================= Sprachausgabe =================
   function speak(text) {
     if (!('speechSynthesis' in window)) return toast('Sprachausgabe nicht verfügbar');
@@ -731,6 +734,7 @@
         queue: items.map(it => ({ ...it, mode: pickMode(it, opts.test ? 'type' : opts.mode) })),
         total: items.length,
         done: new Set(),
+        solved: new Set(), // richtig beantwortet (falsche zählen erst, wenn sie sitzen)
         results: [],
         phase: 'ask',
         cur: null,
@@ -820,6 +824,7 @@
     function commitAndNext() {
       const it = S.queue.shift();
       const k = pkey(it.card.id, it.dir);
+      if (S.cur.ok || S.test) S.solved.add(k);
       if (!S.done.has(k)) {
         S.done.add(k);
         const p = prog(it.card.id, it.dir);
@@ -862,7 +867,7 @@
       const v = $('#view');
       if (S.phase === 'end') return drawEnd(v);
       const it = S.cur;
-      const pct = Math.round(S.done.size / S.total * 100);
+      const pct = Math.round(S.solved.size / S.total * 100);
       const ansLang = it.dir === 'de-it' ? 'it' : 'de';
       const isNew = !prog(it.card.id, it.dir)?.seen;
       const promptIsIt = it.dir === 'it-de';
@@ -928,13 +933,13 @@
         <div class="session-top">
           <button class="icon-btn" data-action="s-stop" aria-label="Beenden">✕</button>
           <div class="bar"><i style="width:${pct}%"></i></div>
-          <span class="small muted">${S.done.size}/${S.total}</span>
+          <span class="small muted">${S.solved.size}/${S.total}</span>
           ${S.deadline ? `<span class="timer" id="sTimer">${fmtLeft(S.deadline - now())}</span>` : ''}
         </div>
         <div class="card prompt-card">
           <div class="prompt-label">${it.card.gtype === 'conj' ? '🔁 Konjugiere · ' + esc(TENSES[it.card.tense] || '') : it.card.grammar ? '📘 ' + esc(state.gtopics[it.card.topicId]?.title || 'Grammatik') : DIR_LABEL[it.dir]}${isNew && !S.test ? '<span class="new-badge">NEU</span>' : ''}</div>
           <div class="prompt">${esc(promptOf(it))}</div>
-          ${it.card.note && (it.answered || it.dir === 'de-it') ? `<div class="prompt-note">${esc(it.card.note)}</div>` : ''}
+          ${it.card.note && (it.answered || (it.dir === 'de-it' && !revealsAnswer(it.card.note))) ? `<div class="prompt-note">${esc(it.card.note)}</div>` : ''}
           ${promptIsIt ? `<button class="speak" data-action="speak" data-text="${esc(it.card.it)}" aria-label="Vorlesen">🔊</button>` : ''}
           ${!S.test && it.card.grammar && state.gtopics[it.card.topicId]?.explanation ? `<div><button class="btn small" style="margin-top:10px" data-action="s-rule">💡 ${S.showRule ? 'Regel ausblenden' : 'Regel zeigen'}</button></div>
             ${S.showRule ? `<div class="rule-box">${mdLite(state.gtopics[it.card.topicId].explanation)}</div>` : ''}` : ''}
@@ -2323,7 +2328,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <p style="margin-top:0"><b>iPhone / iPad:</b> In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.</p>
         <p style="margin-bottom:0"><b>PC:</b> In Chrome oder Edge rechts in der Adressleiste auf „App installieren“ klicken.</p>
       </div>
-      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.11</p>`;
+      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.11.1</p>`;
 
     Push.paint();
     const f = $('#loginForm');
