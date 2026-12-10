@@ -72,6 +72,8 @@
   }
 
   const activeCards = () => Object.values(state.cards).filter(c => !c.deleted);
+  // v1.11.2: abgewählte Vokabeln (c.off) stehen in der Liste, werden aber nirgends abgefragt
+  const learnCards = () => activeCards().filter(c => !c.off);
   const pkey = (id, dir) => id + '|' + dir;
   const prog = (id, dir) => state.progress[pkey(id, dir)];
 
@@ -98,6 +100,13 @@
   }
 
   const dirsFor = dir => dir === 'both' ? ['de-it', 'it-de'] : [dir];
+  // v1.11.2: Anzahl Vokabeln statt Abfragen – beide Richtungen einer Vokabel zählen einmal
+  const nUnique = units => new Set(units.map(u => u.card.id)).size;
+  function uniqueSplit(due, fresh) {
+    const d = new Set(due.map(u => u.card.id));
+    const f = new Set(fresh.map(u => u.card.id).filter(id => !d.has(id)));
+    return { nDue: d.size, nFresh: f.size };
+  }
 
 
   // ================= Konjugation =================
@@ -197,7 +206,7 @@
   function conjItems(lessons) {
     const want = lessons && lessons.length ? new Set(lessons) : null;
     const out = [];
-    for (const c of activeCards()) {
+    for (const c of learnCards()) {
       if (want && !want.has(c.lesson)) continue;
       const v = verbOf(c);
       if (!v) continue;
@@ -221,7 +230,7 @@
   function learnables(lessons, dir, content = state.settings.content || 'vocab') {
     const want = lessons && lessons.length ? new Set(lessons) : null;
     const out = [];
-    if (content !== 'grammar') for (const c of activeCards()) if (!want || want.has(c.lesson)) for (const d of dirsFor(dir)) out.push({ card: c, dir: d });
+    if (content !== 'grammar') for (const c of learnCards()) if (!want || want.has(c.lesson)) for (const d of dirsFor(dir)) out.push({ card: c, dir: d });
     if (content !== 'vocab') for (const i of activeGItems()) { const g = gCard(i); if (!want || want.has(g.lesson)) out.push({ card: g, dir: 'de-it' }); }
     if (content !== 'vocab' && state.settings.conjAuto !== false) out.push(...conjItems(lessons));
     return out;
@@ -446,6 +455,7 @@
         const rows = await r.json();
         if (rows[0]?.data) {
           state = merge(state, rows[0].data);
+          migrate(); // v1.11.2: Daten von Geräten mit älterer Version angleichen
           persist();
         }
         for (const e of Exams.upcoming()) e.planCounts = Exams.planCounts(e); // für die Termin-Mitteilung am Server
@@ -1119,7 +1129,7 @@
     upcoming: () => Exams.list().filter(e => e.date >= today()),
     cards(e) {
       const ls = new Set(e.lessons || []), ids = new Set(e.cardIds || []), tids = new Set(e.topicIds || []);
-      const vocab = activeCards().filter(c => ls.has(c.lesson) || ids.has(c.id))
+      const vocab = learnCards().filter(c => ls.has(c.lesson) || ids.has(c.id))
         .sort((a, b) => a.lesson.localeCompare(b.lesson, 'de', { numeric: true }) || (a.created || 0) - (b.created || 0));
       const gram = tids.size ? activeGItems().filter(i => tids.has(i.topicId)).sort((a, b) => (a.created || 0) - (b.created || 0)).map(gCard) : [];
       const conj = [];
@@ -1207,7 +1217,7 @@
   // alle lernbaren Einheiten, unabhängig von der Auswahl unter „Lernen“
   function allUnits() {
     const out = [];
-    for (const c of activeCards()) for (const d of ['de-it', 'it-de']) out.push({ card: c, dir: d });
+    for (const c of learnCards()) for (const d of ['de-it', 'it-de']) out.push({ card: c, dir: d });
     for (const i of activeGItems()) out.push({ card: gCard(i), dir: 'de-it' });
     out.push(...conjItems());
     return out;
@@ -1289,21 +1299,24 @@
     setTitle('Avanti Italiano');
     const st = state.settings;
     const { due, fresh } = pool(st.lessons, st.dir);
-    const newCount = fresh.length;
+    const { nDue, nFresh } = uniqueSplit(due, fresh);
+    const newCount = nFresh;
     const ds = state.days[today()] || { reviews: 0 };
-    const cards = activeCards();
+    const cards = learnCards();
+    // sicher = in allen gelernten Richtungen (bei „Beide“: DE→IT und IT→DE) im obersten Fach
+    const masterDirs = dirsFor(st.dir);
     let mastered = 0;
-    for (const c of cards) for (const d of ['de-it', 'it-de']) if ((prog(c.id, d)?.box || 0) >= MASTER_BOX) mastered++;
+    for (const c of cards) if (masterDirs.every(d => (prog(c.id, d)?.box || 0) >= MASTER_BOX)) mastered++;
     const lessons = lessonMap();
     const scope = st.lessons.length ? plural(st.lessons.length, 'Lektion', 'Lektionen') : 'alle Lektionen';
-    const todo = Math.min(due.length + newCount, st.sessionSize);
+    const todo = nUnique(due.concat(fresh).slice(0, st.sessionSize)); // Vokabeln in der nächsten Runde
     const anyCards = learnables(st.lessons, st.dir).length > 0;
 
     v.innerHTML = `
       <div class="card hero">
         <div style="font-weight:600;margin-bottom:10px">Ciao${CFG.name ? ' ' + esc(CFG.name) : ''}! 👋</div>
         <div class="row" style="align-items:flex-end;gap:18px">
-          <div><div class="big-num">${due.length}</div><div class="muted small">fällig</div></div>
+          <div><div class="big-num">${nDue}</div><div class="muted small">fällig</div></div>
           <div><div class="big-num" style="font-size:30px">${newCount}</div><div class="muted small">neu</div></div>
         </div>
         <div class="muted small" style="margin:10px 0 14px">${{ vocab: 'Vokabeln', grammar: 'Grammatik', both: 'Vokabeln + Grammatik' }[st.content || 'vocab']} · ${esc(scope)}${(st.content || 'vocab') !== 'grammar' ? ' · ' + esc(DIR_LABEL[st.dir] || 'beide Richtungen') : ''}</div>
@@ -1317,17 +1330,17 @@
               : `<button class="btn big spacer" data-action="go" data-to="scan">📷 Vokabeln hinzufügen</button>`}
         </div>
       </div>
-      ${weekCard(mastered, cards.length * 2)}
+      ${weekCard(mastered, cards.length)}
       ${Exams.upcoming().length ? `<div class="section-title">Nächste Termine</div>${Exams.upcoming().slice(0, 2).map(e => examCard(e)).join('')}` : ''}
       <div class="section-title">Lektionen</div>
       <div class="card">
         ${lessons.size ? [...lessons.entries()].map(([name, list]) => {
-          const p = pool([name], st.dir);
+          const p = pool([name], st.dir), on = list.filter(c => !c.off), nDueL = nUnique(p.due), off = list.length - on.length;
           return `<div class="lesson">
             <div class="info">
               <div class="name">${esc(name)}</div>
-              <div class="small muted">${plural(list.length, 'Vokabel', 'Vokabeln')}${p.due.length ? ` · <b style="color:var(--green)">${p.due.length} fällig</b>` : ''}</div>
-              <div class="bar"><i style="width:${Math.round(masteredShare(list) * 100)}%"></i></div>
+              <div class="small muted">${plural(on.length, 'Vokabel', 'Vokabeln')}${off ? ` <span class="muted">(${off} abgewählt)</span>` : ''}${nDueL ? ` · <b style="color:var(--green)">${nDueL} fällig</b>` : ''}</div>
+              <div class="bar"><i style="width:${Math.round(masteredShare(on) * 100)}%"></i></div>
             </div>
             <button class="btn small" data-action="learn-lesson" data-lesson="${esc(name)}">Lernen</button>
           </div>`;
@@ -1345,7 +1358,7 @@
     const max = Math.max(5, ...data.map(x => x.n));
     const sum = data.reduce((a, x) => a + x.n, 0), corr = data.reduce((a, x) => a + x.c, 0);
     const active = data.filter(x => x.n > 0).length;
-    const probs = problemUnits().length;
+    const probs = nUnique(problemUnits());
     const wd = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
     const t = today();
     return `<div class="card week-card">
@@ -1374,7 +1387,7 @@
     v.innerHTML = `
       <div class="card">
         <p style="margin-top:0" class="small">Hier landet alles, was du <b>mindestens 2× falsch</b> hattest und noch nicht sicher kannst. Sobald es sitzt (Fach 3 oder höher), verschwindet es von der Liste.</p>
-        <button class="btn primary block big" data-action="problems-learn" ${list.length ? '' : 'disabled'}>Problemwörter üben${list.length ? ` (${Math.min(list.length, state.settings.sessionSize)})` : ''}</button>
+        <button class="btn primary block big" data-action="problems-learn" ${list.length ? '' : 'disabled'}>Problemwörter üben${list.length ? ` (${nUnique(list.slice(0, state.settings.sessionSize))})` : ''}</button>
       </div>
       <div class="card">${list.length ? list.slice(0, 60).map(u => `
         <div class="vocab-item" style="cursor:default">
@@ -1408,7 +1421,7 @@
   function newWriteTask() {
     const old = writeState();
     let i; do { i = Math.floor(Math.random() * WRITE_TASKS.length); } while (old && WRITE_TASKS.length > 1 && i === old.i);
-    const pool = activeCards().filter(c => !state.settings.lessons.length || state.settings.lessons.includes(c.lesson))
+    const pool = learnCards().filter(c => !state.settings.lessons.length || state.settings.lessons.includes(c.lesson))
       .map(c => String(c.it).split(';')[0].trim()).filter(w => w.split(' ').length <= 3);
     const words = shuffle([...new Set(pool)]).slice(0, 4);
     const w = { i, words, text: '' };
@@ -1629,7 +1642,7 @@ Bitte:
       const q = noAccent(norm(ui.examSearch));
       const inLesson = new Set(d.lessons);
       const picked = new Set(d.cardIds);
-      let list = activeCards().filter(c => !inLesson.has(c.lesson));
+      let list = learnCards().filter(c => !inLesson.has(c.lesson));
       list = q ? list.filter(c => noAccent(norm(c.it + ' ' + c.de)).includes(q)) : list.filter(c => picked.has(c.id));
       $('#exCardList').innerHTML = list.length
         ? list.slice(0, 60).map(c => `<label class="check"><input type="checkbox" data-card="${esc(c.id)}" ${picked.has(c.id) ? 'checked' : ''}><span>${esc(c.it)} <span class="muted small">– ${esc(c.de)} · ${esc(c.lesson)}</span></span></label>`).join('')
@@ -1659,7 +1672,8 @@ Bitte:
     const sel = new Set(st.lessons.filter(l => lessons.includes(l)));
     const { due, fresh } = pool([...sel], st.dir);
     const seg = (name, val, label) => `<button class="${st[name] === val ? 'on' : ''}" data-action="set" data-k="${name}" data-v="${val}">${label}</button>`;
-    const allCount = learnables([...sel], st.dir).length;
+    const allCount = nUnique(learnables([...sel], st.dir));
+    const { nDue, nFresh } = uniqueSplit(due, fresh);
 
     v.innerHTML = `
       <div class="section-title">Was lernen?</div>
@@ -1683,7 +1697,7 @@ Bitte:
       }[st.mode]}</p>
       <div style="margin-top:22px" class="card">
         ${due.length + fresh.length
-          ? `<button class="btn primary block big" data-action="learn-now">Lernen: ${due.length} fällig + ${fresh.length} neu</button>
+          ? `<button class="btn primary block big" data-action="learn-now">Lernen: ${nDue} fällig + ${nFresh} neu</button>
              <p class="small muted" style="margin:8px 2px 14px">Neues startet in Fach 0. Was du gut kannst, kommt seltener dran.</p>`
           : `<button class="btn primary block big" data-action="learn-random" ${allCount ? '' : 'disabled'}>Zufällig üben 🎲</button>
              <p class="small muted" style="margin:8px 2px 14px">Alles gelernt! Hier kommt Zufälliges aus deiner Auswahl. Richtig → bleibt, falsch → Fach 1.</p>`}
@@ -1696,7 +1710,7 @@ Bitte:
       </div>
       <div class="card">
         <button class="btn block big" data-action="go" data-to="test" style="margin-bottom:10px">📝 Probe-Schulaufgabe</button>
-        <button class="btn block" data-action="go" data-to="problems">⚠️ Problemwörter${problemUnits().length ? ` (${problemUnits().length})` : ''}</button>
+        <button class="btn block" data-action="go" data-to="problems">⚠️ Problemwörter${problemUnits().length ? ` (${nUnique(problemUnits())})` : ''}</button>
       </div>`;
   }
 
@@ -1829,7 +1843,7 @@ Bitte:
   }
   function viewConj(v) {
     setTitle('Konjugation');
-    const verbs = [...new Map(activeCards().map(c => [verbOf(c), c]).filter(([vb]) => vb)).entries()].sort((a, b) => a[0].localeCompare(b[0], 'it'));
+    const verbs = [...new Map(learnCards().map(c => [verbOf(c), c]).filter(([vb]) => vb)).entries()].sort((a, b) => a[0].localeCompare(b[0], 'it'));
     const q = (ui.conjQ || '').trim().toLowerCase();
     const shown = q ? verbs.filter(([vb, c]) => vb.includes(q) || norm(c.de).includes(q)) : verbs;
     const free = q && /^[a-zàèéìòù]+(are|ere|ire|arsi|ersi|irsi|urre|orre)$/.test(q) && !verbs.some(([vb]) => vb === q) ? q : null;
@@ -2080,19 +2094,29 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     }).join('') || '<p class="small muted" style="margin:0">Noch keine fertigen Listen.</p>';
   }
 
-  function drawVocabList() {
+  function vocabFiltered() {
     const q = noAccent(norm(ui.vocabSearch));
-    const list = activeCards()
+    return activeCards()
       .filter(c => !ui.vocabLesson || c.lesson === ui.vocabLesson)
       .filter(c => !q || noAccent(norm(c.it + ' ' + c.de)).includes(q))
       .sort((a, b) => a.lesson.localeCompare(b.lesson, 'de', { numeric: true }) || (a.created || 0) - (b.created || 0));
+  }
+  function drawVocabList() {
+    const list = vocabFiltered();
     const dots = c => {
       const n = Math.min(MAX_BOX, Math.max(prog(c.id, 'de-it')?.box || 0, prog(c.id, 'it-de')?.box || 0));
       return `<div class="dots" title="Fach ${n} von ${MAX_BOX}">${[1, 2, 3, 4].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div>`;
     };
+    const nOn = list.filter(c => !c.off).length;
+    // v1.11.2: Haken = wird gelernt; ohne Haken bleibt die Vokabel gespeichert, wird aber nicht abgefragt
     $('#vocabList').innerHTML = list.length
-      ? `<div class="small muted" style="margin-bottom:4px">${plural(list.length, 'Vokabel', 'Vokabeln')}</div>` + list.map(c => `
-        <div class="vocab-item" data-action="edit-card" data-id="${esc(c.id)}">
+      ? `<div class="row vocab-head">
+          <div class="small muted spacer">${nOn === list.length ? plural(list.length, 'Vokabel', 'Vokabeln') : `${nOn} von ${plural(list.length, 'Vokabel', 'Vokabeln')} ausgewählt`}</div>
+          <button class="btn small" data-action="cards-all" data-on="1" ${nOn === list.length ? 'disabled' : ''}>Alle an</button>
+          <button class="btn small" data-action="cards-all" data-on="0" ${nOn ? '' : 'disabled'}>Alle aus</button>
+        </div>` + list.map(c => `
+        <div class="vocab-item ${c.off ? 'off' : ''}" data-action="edit-card" data-id="${esc(c.id)}">
+          <button class="vcheck ${c.off ? '' : 'on'}" data-action="toggle-card" data-id="${esc(c.id)}" title="${c.off ? 'Abgewählt – antippen zum Lernen' : 'Wird gelernt – antippen zum Abwählen'}" aria-label="${c.off ? 'Vokabel anwählen' : 'Vokabel abwählen'}">${c.off ? '' : '✓'}</button>
           <div class="spacer" style="min-width:0"><div class="it">${esc(c.it)}</div><div class="de">${esc(c.de)}</div></div>
           ${dots(c)}
         </div>`).join('')
@@ -2112,6 +2136,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <label class="field"><span>Lektion</span><input type="text" name="lesson" list="lessonList" required value="${esc(lesson)}"></label>
         <datalist id="lessonList">${lessons.map(l => `<option value="${esc(l)}">`).join('')}</datalist>
         <label class="field"><span>Notiz (optional)</span><input type="text" name="note" value="${esc(c?.note)}" placeholder="z. B. Plural, unregelmäßig …"></label>
+        <label class="check" style="margin:0 2px 10px;border-top:0"><input type="checkbox" name="learn" ${c?.off ? '' : 'checked'}><span>Lernen (ohne Haken wird die Vokabel nicht abgefragt)</span></label>
         <p class="small muted" style="margin:-4px 2px 12px">Mehrere richtige Antworten mit ; trennen, z. B. „machen; tun“.</p>
         <div class="row">
           <button type="button" class="btn" data-action="go" data-to="vocab">Abbrechen</button>
@@ -2123,7 +2148,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     if (!c) f.it.focus();
     f.addEventListener('submit', e => {
       e.preventDefault();
-      const data = { it: f.it.value.trim(), de: f.de.value.trim(), lesson: f.lesson.value.trim() || 'Meine Vokabeln', note: f.note.value.trim() };
+      const data = { it: f.it.value.trim(), de: f.de.value.trim(), lesson: f.lesson.value.trim() || 'Meine Vokabeln', note: f.note.value.trim(), off: !f.learn.checked };
       if (!data.it || !data.de) return;
       if (c) {
         Object.assign(c, data, { updated: now() });
@@ -2237,13 +2262,18 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
 
   // ---------- Import ----------
   function parseLine(line) {
-    const l = line.trim();
+    let l = line.trim();
     if (!l || l.startsWith('#')) return null;
+    // v1.11.2: Notiz in [eckigen Klammern] am Zeilenende zuerst abtrennen, damit ein „=“ oder „-“
+    // in der Notiz nicht als Trennzeichen gilt (z. B. „camminare - gehen [… andare = mit Ziel]“)
+    let tail = '';
+    const nm = !l.includes('\t') && l.match(/^(.*?)\s*\[([^\[\]]*)\]$/);
+    if (nm && nm[1].trim()) { l = nm[1].trim(); tail = nm[2]; }
     for (const s of ['\t', ' = ', ' – ', ' — ', ' - ', ';']) {
       const i = l.indexOf(s);
       if (i > 0) {
         const it = l.slice(0, i).trim();
-        let rest = l.slice(i + s.length).trim(), note = '';
+        let rest = l.slice(i + s.length).trim(), note = tail;
         if (s === '\t' && rest.includes('\t')) { [rest, note] = [rest.slice(0, rest.indexOf('\t')), rest.slice(rest.indexOf('\t') + 1)]; }
         const m = rest.match(/^(.*?)\s*\[(.*)\]$/); // Notiz in eckigen Klammern: "das Buch [Pl. i libri]"
         if (m) { rest = m[1]; note = m[2]; }
@@ -2328,7 +2358,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <p style="margin-top:0"><b>iPhone / iPad:</b> In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.</p>
         <p style="margin-bottom:0"><b>PC:</b> In Chrome oder Edge rechts in der Adressleiste auf „App installieren“ klicken.</p>
       </div>
-      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.11.1</p>`;
+      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.11.2</p>`;
 
     Push.paint();
     const f = $('#loginForm');
@@ -2568,6 +2598,21 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
       save(); toast('Termin gelöscht'); go('exams');
     },
     'edit-card': el => go('edit', { editId: el.dataset.id }),
+    // v1.11.2: Vokabel an-/abwählen (abgewählte werden nicht abgefragt)
+    'toggle-card': el => {
+      const c = state.cards[el.dataset.id];
+      if (!c) return;
+      c.off = !c.off; c.updated = now();
+      save(); drawVocabList();
+    },
+    'cards-all': el => {
+      const off = el.dataset.on !== '1', t = now();
+      let n = 0;
+      for (const c of vocabFiltered()) if (!!c.off !== off) { c.off = off; c.updated = t; n++; }
+      if (n) save();
+      drawVocabList();
+      toast(off ? `${plural(n, 'Vokabel', 'Vokabeln')} abgewählt` : `${plural(n, 'Vokabel', 'Vokabeln')} ausgewählt`);
+    },
     'delete-card': () => {
       const c = state.cards[ui.editId];
       if (!c || !confirm(`„${c.it}“ löschen?`)) return;
@@ -2649,8 +2694,51 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     if (e.target && e.target.id === 'writeOn') { state.settings.writing = e.target.checked; persist(); render(); }
   });
 
+  // ================= Datenkorrekturen (v1.11.2) =================
+  // Läuft beim Start und nach jedem Sync. Ändert nur, was noch alt ist (mehrfach ausführen schadet nicht).
+  const L5_PAGE = /^Lektion 5 · S\. \d+$/;
+  function migrate() {
+    const t = now();
+    let changed = false;
+    for (const c of Object.values(state.cards)) {
+      if (c.deleted) continue;
+      // Import-Fehler: „=“ in der Notiz wurde als Trennzeichen genommen → Vorderseite „mit Ziel]“
+      const it = String(c.it || ''), de = String(c.de || '');
+      if (it.includes('[') && !it.includes(']') && de.endsWith(']') && !de.includes('[')) {
+        const r = parseLine(it + ' = ' + de);
+        if (r) { c.it = r.it; c.de = r.de; c.note = r.note || c.note || ''; c.updated = t; changed = true; }
+      }
+      if (c.it === 'camminare' && c.note === 'Bewegungsart; andare = mit Ziel') {
+        c.note = 'die Bewegung an sich; irgendwohin gehen = andare'; c.updated = t; changed = true;
+      }
+      // Lektion 5 war nach Buchseiten aufgeteilt → eine Lektion „Lektion 5“
+      if (L5_PAGE.test(c.lesson || '')) { c.lesson = 'Lektion 5'; c.updated = t; changed = true; }
+    }
+    // doppelte Vokabel (stand auf S. 207 und S. 208) nur einmal behalten – die mit mehr Lernfortschritt
+    const seen = new Map();
+    const score = c => ['de-it', 'it-de'].reduce((n, d) => n + (prog(c.id, d)?.seen || 0), 0);
+    for (const c of activeCards().filter(c => c.lesson === 'Lektion 5').sort((a, b) => score(b) - score(a) || (a.created || 0) - (b.created || 0))) {
+      const k = norm(c.it) + '|' + norm(c.de);
+      if (seen.has(k)) { c.deleted = true; c.updated = t; changed = true; } else seen.set(k, c);
+    }
+    const fixLessons = ls => {
+      if (!Array.isArray(ls) || !ls.some(l => L5_PAGE.test(l))) return null;
+      return [...new Set(ls.map(l => L5_PAGE.test(l) ? 'Lektion 5' : l))];
+    };
+    const sl = fixLessons(state.settings.lessons);
+    if (sl) { state.settings.lessons = sl; changed = true; }
+    for (const e of Object.values(state.exams || {})) {
+      const el = fixLessons(e.lessons);
+      if (el) { e.lessons = el; e.updated = t; changed = true; }
+    }
+    if (L5_PAGE.test(ui.vocabLesson || '')) ui.vocabLesson = 'Lektion 5';
+    if (changed) save();
+    return changed;
+  }
+
   // ================= Start =================
   seed();
+  migrate();
   render();
   Sync.run();
   Push.refresh();

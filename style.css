@@ -324,3 +324,10 @@ code { background: var(--surface-2); border-radius: 5px; padding: 1px 5px; font-
 .result-big.grade-1, .result-big.grade-2 { color: var(--green); }
 .result-big.grade-3, .result-big.grade-4 { color: var(--amber); }
 .result-big.grade-5, .result-big.grade-6 { color: var(--red); }
+
+/* v1.11.2: Vokabeln an-/abwählen */
+.vocab-head { margin-bottom: 4px; gap: 6px; align-items: center; }
+.vcheck { width: 26px; height: 26px; flex-shrink: 0; border-radius: 7px; border: 2px solid var(--line); background: transparent; color: #fff; font-size: 15px; font-weight: 700; line-height: 1; padding: 0; cursor: pointer; display: grid; place-items: center; }
+.vcheck.on { background: var(--green); border-color: var(--green); }
+.vocab-item.off .it, .vocab-item.off .de, .vocab-item.off .dots { opacity: .45; }
+.vocab-item.off .it { text-decoration: line-through; }

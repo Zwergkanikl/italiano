@@ -155,12 +155,11 @@ function dailyMessage(data: any) {
   let due = 0, fresh = 0;
   // deno-lint-ignore no-explicit-any
   for (const c of Object.values<any>(cards)) {
-    if (c.deleted) continue;
-    for (const dir of ['de-it', 'it-de']) {
-      const p = prog[`${c.id}|${dir}`];
-      if (p && p.seen && p.due <= now) due++;
-      else if (dir === 'de-it' && (!p || !p.seen)) fresh++;
-    }
+    if (c.deleted || c.off) continue; // v1.11.2: abgewählte Vokabeln zählen nicht
+    // v1.11.2: jede Vokabel zählt einmal, auch wenn beide Richtungen fällig sind
+    const ps = ['de-it', 'it-de'].map(dir => prog[`${c.id}|${dir}`]);
+    if (ps.some(p => p && p.seen && p.due <= now)) due++;
+    else if (!ps[0] || !ps[0].seen) fresh++;
   }
   // Grammatik (ab v1.9): Übungen aus Paketen + fällige Konjugationen
   let gram = 0;
@@ -175,7 +174,7 @@ function dailyMessage(data: any) {
   for (const [k, p] of Object.entries<any>(prog)) {
     if (!k.startsWith('c:') || !p.seen || p.due > now) continue;
     const cid = k.split(':')[1];
-    if (cards[cid] && !cards[cid].deleted) gram++;
+    if (cards[cid] && !cards[cid].deleted && !cards[cid].off) gram++;
   }
   if (!due && !fresh && !gram) return null;
   const parts: string[] = [];

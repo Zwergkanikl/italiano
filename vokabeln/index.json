@@ -1,9 +1,5 @@
 [
-  { "file": "l5-s206.txt", "title": "Lezione 5 · Seite 206", "lesson": "Lektion 5 · S. 206", "count": 61 },
-  { "file": "l5-s207.txt", "title": "Lezione 5 · Seite 207", "lesson": "Lektion 5 · S. 207", "count": 35 },
-  { "file": "l5-s208.txt", "title": "Lezione 5 · Seite 208", "lesson": "Lektion 5 · S. 208", "count": 66 },
-  { "file": "l5-s209.txt", "title": "Lezione 5 · Seite 209", "lesson": "Lektion 5 · S. 209", "count": 44 },
-  { "file": "l5-s210.txt", "title": "Lezione 5 · Seite 210", "lesson": "Lektion 5 · S. 210", "count": 22 },
+  { "file": "l5.txt", "title": "Lezione 5 · Buch S. 206–210", "lesson": "Lektion 5", "count": 227 },
   { "file": "kleidung.txt", "title": "Kleidung", "lesson": "Kleidung", "count": 26 },
   { "file": "accessori.txt", "title": "Schuhe & Accessoires", "lesson": "Schuhe & Accessoires", "count": 19 },
   { "file": "biancheria.txt", "title": "Unterwäsche & Nachtwäsche", "lesson": "Unterwäsche", "count": 13 },
