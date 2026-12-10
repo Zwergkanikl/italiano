@@ -19,6 +19,7 @@
   const now = () => Date.now();
   const dateKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const today = () => dateKey(new Date());
+  const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dateKey(d); };
   const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -232,19 +233,20 @@
   const allLessons = () => [...new Set([...lessonMap().keys(), ...activeTopics().map(t => t.lesson).filter(Boolean)])]
     .sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
   // Alle lernbaren Einheiten der Auswahl; content: vocab | grammar | both
-  function learnables(lessons, dir, content = state.settings.content || 'vocab') {
+  // excl (v1.12): Vokabel-IDs, die nur unter „Lernen“ abgewählt sind
+  function learnables(lessons, dir, content = state.settings.content || 'vocab', excl = null) {
     const want = lessons && lessons.length ? new Set(lessons) : null;
     const out = [];
-    if (content !== 'grammar') for (const c of learnCards()) if (!want || want.has(c.lesson)) for (const d of dirsFor(dir)) out.push({ card: c, dir: d });
+    if (content !== 'grammar') for (const c of learnCards()) if ((!want || want.has(c.lesson)) && !(excl && excl.has(c.id))) for (const d of dirsFor(dir)) out.push({ card: c, dir: d });
     if (content !== 'vocab') for (const i of activeGItems()) { const g = gCard(i); if (!want || want.has(g.lesson)) out.push({ card: g, dir: 'de-it' }); }
-    if (content !== 'vocab' && state.settings.conjAuto !== false) out.push(...conjItems(lessons));
+    if (content !== 'vocab' && state.settings.conjAuto !== false) out.push(...conjItems(lessons).filter(u => !(excl && excl.has(u.card.id.split(':')[1]))));
     return out;
   }
 
   // Fällige und neue Abfragen für eine Auswahl von Lektionen
-  function pool(lessons, dir, content) {
+  function pool(lessons, dir, content, excl) {
     const t = now(), due = [], fresh = [];
-    for (const it of learnables(lessons, dir, content)) {
+    for (const it of learnables(lessons, dir, content, excl)) {
       const p = prog(it.card.id, it.dir);
       if (!p || !p.seen) fresh.push(it);
       else if (p.due <= t) due.push({ ...it, due: p.due });
@@ -275,6 +277,18 @@
     p.updated = now();
     state.progress[k] = p;
     ds.updated = now();
+  }
+
+  // v1.12: Tage am Stück richtig (für Problemwörter). Ein Tag zählt nur, wenn an ihm nichts falsch war.
+  function markDay(p, ok) {
+    if (!p) return;
+    const t = today();
+    if (!ok) { p.badDay = t; p.okDays = 0; p.okDay = null; return; }
+    if (p.badDay === t || p.okDay === t) return;
+    p.okDays = p.okDay === yesterday() ? (p.okDays || 0) + 1 : 1;
+    p.okDay = t;
+    if (p.okDays >= 2 && (p.wrong || 0) - (p.wrongOut || 0) >= 2) p.wrongOut = p.wrong || 0;
+    p.updated = now();
   }
 
   function masteredShare(cards) {
@@ -838,6 +852,36 @@
 
     function commitAndNext() {
       const it = S.queue.shift();
+      // v1.12: Stand vor dem Werten merken, damit „Zurück“ + „Ich hatte recht“ die letzte Karte korrigieren kann
+      const snap = S.test ? null : snapshot(it);
+      const pushed = applyResult(it);
+      if (snap) { snap.pushed = pushed; S.prev = snap; }
+      next();
+    }
+
+    const clone = o => o === undefined ? undefined : JSON.parse(JSON.stringify(o));
+    function snapshot(it) {
+      const k = pkey(it.card.id, it.dir);
+      const ex = S.exam && state.exams[S.exam];
+      return {
+        it, k, cur: clone(S.cur),
+        prog: clone(state.progress[k]), day: clone(dayStats()), dayKey: today(),
+        done: S.done.has(k), solved: S.solved.has(k), nRes: S.results.length,
+        exRep: ex ? clone((ex.reps || {})[it.card.id]) : undefined, exUpd: ex ? ex.updated : undefined
+      };
+    }
+    function restore(sn) {
+      if (sn.prog === undefined) delete state.progress[sn.k]; else state.progress[sn.k] = sn.prog;
+      state.days[sn.dayKey] = sn.day;
+      sn.done ? S.done.add(sn.k) : S.done.delete(sn.k);
+      sn.solved ? S.solved.add(sn.k) : S.solved.delete(sn.k);
+      S.results.length = sn.nRes;
+      const ex = S.exam && state.exams[S.exam];
+      if (ex) { ex.reps = ex.reps || {}; if (sn.exRep === undefined) delete ex.reps[sn.it.card.id]; else ex.reps[sn.it.card.id] = sn.exRep; ex.updated = now(); }
+    }
+
+    // wertet S.cur für die Einheit it; gibt true zurück, wenn sie ans Rundenende gehängt wurde
+    function applyResult(it) {
       const k = pkey(it.card.id, it.dir);
       if (S.cur.ok || S.test) S.solved.add(k);
       if (!S.done.has(k)) {
@@ -851,6 +895,7 @@
         }
         else if (S.practice && S.cur.ok && p && p.seen && p.due > now()) { const ds = dayStats(); ds.reviews++; ds.correct++; ds.updated = now(); }
         else grade(it.card, it.dir, S.cur.ok);
+        markDay(state.progress[k], S.cur.ok);
         const pts = S.cur.mode === 'table' ? ((S.cur.cells || []).filter(Boolean).length / 6) : (S.cur.ok ? 1 : 0);
         const shown = Array.isArray(S.cur.input) ? S.cur.input.filter(Boolean).join(', ') : (S.cur.input || '');
         S.results.push({ card: it.card, dir: it.dir, ok: S.cur.ok, points: S.cur.ok ? 1 : pts, prompt: promptOf(it), sol: answerOf(it), input: shown });
@@ -859,14 +904,42 @@
       } else if (!S.cur.ok) {
         // Wiederholung am Rundenende wieder falsch → Fach 1 (richtig bei der Wiederholung → Fach bleibt)
         const p = state.progress[k];
-        if (p) { p.box = 1; p.due = startOfToday() + DAY; p.updated = now(); save(); }
+        if (p) { p.box = 1; p.due = startOfToday() + DAY; p.updated = now(); markDay(p, false); save(); }
       }
-      if (S.test) { next(); return; } // Prüfung: jede Frage nur einmal
+      if (S.test) return false; // Prüfung: jede Frage nur einmal
       if (!S.cur.ok) {
         // Falsche Vokabel kommt ganz ans Ende der Runde, bis sie sitzt
         S.queue.push({ ...it });
+        return true;
       }
-      next();
+      return false;
+    }
+
+    // v1.12: Zurück zur letzten Karte – nur ansehen, falsch Gewertetes per „Ich hatte recht“ korrigieren
+    function back() {
+      if (!S || !S.prev || S.review) return;
+      S.review = { cur: S.cur, phase: S.phase };
+      S.cur = { ...clone(S.prev.cur), review: true };
+      S.phase = 'answered';
+      draw();
+    }
+    function backOverride() {
+      const sn = S.prev;
+      restore(sn);
+      if (sn.pushed) S.queue.pop(); // die ans Ende gehängte Kopie wieder entfernen (sie ist immer die letzte)
+      const fixed = { ...clone(sn.cur), ok: true, hint: 'Als richtig gewertet.', close: false };
+      if (Array.isArray(fixed.cells)) fixed.cells = fixed.cells.map(() => true);
+      S.cur = fixed;
+      applyResult(sn.it);
+      S.prev = null;
+      S.cur = { ...fixed, review: true };
+      draw();
+    }
+    function backReturn() {
+      const r = S.review;
+      S.review = null;
+      if (r.phase === 'end' || !S.queue.length) { S.phase = 'end'; draw(); return; }
+      S.cur = r.cur; S.phase = r.phase; draw();
     }
 
     function stop() {
@@ -928,17 +1001,23 @@
         const n = (it.cells || []).filter(Boolean).length;
         fb = it.ok ? `<div class="feedback ok"><div class="title">Richtig! Alle 6 Formen 🎉</div>${it.hint ? `<div>${esc(it.hint)}</div>` : ''}</div>`
           : `<div class="feedback bad"><div class="title">${n} von 6 richtig</div><div class="small">Die richtige Form steht jeweils unter dem Fehler.</div>
-             ${n ? `<button class="btn small" style="margin-top:8px" data-action="s-override">Ich hatte recht</button>` : ''}</div>`;
+             ${n || it.review ? `<button class="btn small" style="margin-top:8px" data-action="s-override">Ich hatte recht</button>` : ''}</div>`;
       } else if (it.answered && it.mode !== 'flip') {
         const sol = answerOf(it);
         fb = it.ok
           ? `<div class="feedback ok"><div class="title">Richtig!</div>${it.hint ? `<div>${esc(it.hint)}</div>` : ''}${it.mode !== 'choice' && !variants(sol).includes(norm(it.input)) ? `<div class="small muted">Lösung: ${esc(sol)}</div>` : ''}</div>`
           : `<div class="feedback bad"><div class="title">${it.close ? 'Fast! Kleiner Fehler.' : 'Leider falsch'}</div><div class="solution">${esc(sol.split(/\s*;\s*/).join(' / '))}</div>
-              ${it.mode === 'type' && it.input ? `<button class="btn small" style="margin-top:8px" data-action="s-override">Ich hatte recht</button>` : ''}</div>`;
+              ${(it.mode === 'type' && it.input) || it.review ? `<button class="btn small" style="margin-top:8px" data-action="s-override">Ich hatte recht</button>` : ''}</div>`;
+      } else if (it.answered && it.review) {
+        // Karte (selbst bewertet) in der Rückschau
+        fb = it.ok ? `<div class="feedback ok"><div class="title">${it.hint ? esc(it.hint) : 'Gewusst'}</div></div>`
+          : `<div class="feedback bad"><div class="title">Als „nicht gewusst“ gewertet</div><button class="btn small" style="margin-top:8px" data-action="s-override">Ich hatte recht</button></div>`;
       }
 
       let actions = '';
-      if (it.answered) {
+      if (it.review) {
+        actions = `<button class="btn primary block big" data-action="s-back-return" id="nextBtn">Weiter</button>`;
+      } else if (it.answered) {
         actions = it.mode === 'flip'
           ? `<div class="grade-row"><button class="btn bad big" data-action="s-grade" data-ok="0">Nicht gewusst</button><button class="btn good big" data-action="s-grade" data-ok="1">Gewusst</button></div>`
           : `<button class="btn primary block big" data-action="s-next" id="nextBtn">Weiter</button>`;
@@ -947,10 +1026,12 @@
       v.innerHTML = `
         <div class="session-top">
           <button class="icon-btn" data-action="s-stop" aria-label="Beenden">✕</button>
+          ${!S.test && (S.prev || S.review) ? `<button class="icon-btn ${S.review ? 'on' : ''}" data-action="${S.review ? 's-back-return' : 's-back'}" aria-label="${S.review ? 'Zurück zur aktuellen Karte' : 'Zur letzten Karte zurück'}" title="${S.review ? 'Zurück zur aktuellen Karte' : 'Letzte Karte: falsch angetippt? Hier „Ich hatte recht“'}">↩</button>` : ''}
           <div class="bar"><i style="width:${pct}%"></i></div>
           <span class="small muted">${S.solved.size}/${S.total}</span>
           ${S.deadline ? `<span class="timer" id="sTimer">${fmtLeft(S.deadline - now())}</span>` : ''}
         </div>
+        ${it.review ? `<div class="small muted" style="text-align:center;margin:-4px 0 8px">↩ Letzte Karte – nur „Ich hatte recht“ ist möglich</div>` : ''}
         <div class="card prompt-card">
           <div class="prompt-label">${it.card.gtype === 'conj' ? '🔁 Konjugiere · ' + esc(TENSES[it.card.tense] || '') : it.card.grammar ? '📘 ' + esc(state.gtopics[it.card.topicId]?.title || 'Grammatik') : DIR_LABEL[it.dir]}${isNew && !S.test ? '<span class="new-badge">NEU</span>' : ''}</div>
           <div class="prompt">${esc(promptOf(it))}</div>
@@ -999,6 +1080,7 @@
           ${wrong.map(r => `<div class="vocab-item" style="cursor:default"><div class="spacer"><div class="it">${esc(r.card.it)}</div><div class="de">${esc(r.card.de)}</div></div></div>`).join('')}
         </div>` : ''}
         <div class="row">
+          ${S.prev && !S.prev.cur.ok ? `<button class="btn" data-action="s-back" title="Letzte Karte">↩</button>` : ''}
           ${wrong.length ? `<button class="btn spacer" data-action="s-again">Falsche nochmal</button>` : ''}
           <button class="btn primary spacer" data-action="s-stop">Fertig</button>
         </div>
@@ -1037,7 +1119,7 @@
     // Aktionen aus der Oberfläche
     const actions = {
       's-reveal': () => answer(null),
-      's-grade': el => { S.cur.ok = el.dataset.ok === '1'; commitAndNext(); },
+      's-grade': el => { if (S.cur.review) return; S.cur.ok = el.dataset.ok === '1'; commitAndNext(); },
       's-check': () => {
         if (S.cur.mode === 'order') {
           const tiles = S.cur.card.options || [];
@@ -1077,8 +1159,10 @@
         const ok = norm(o) === norm(answerOf(S.cur));
         answer(ok, { input: o });
       },
-      's-override': () => { S.cur.ok = true; S.cur.hint = 'Als richtig gewertet.'; S.cur.close = false; draw(); },
-      's-next': () => commitAndNext(),
+      's-back': () => back(),
+      's-back-return': () => backReturn(),
+      's-override': () => { if (S.cur.review) { if (!S.cur.ok && S.prev) backOverride(); return; } S.cur.ok = true; S.cur.hint = 'Als richtig gewertet.'; S.cur.close = false; draw(); },
+      's-next': () => { if (S.cur.review) backReturn(); else commitAndNext(); },
       's-stop': () => stop(),
       's-rule': () => { S.showRule = !S.showRule; draw(); },
       's-write': () => { if (S && S.timer) clearInterval(S.timer); S = null; document.body.classList.remove('in-session'); go('write'); },
@@ -1092,6 +1176,7 @@
       if (!S) return;
       if (S.phase === 'end') return;
       const it = S.cur;
+      if (it.review) { if (e.key === 'Enter') { e.preventDefault(); backReturn(); } return; }
       if (e.key === 'Enter') {
         e.preventDefault();
         if (!it.answered && it.mode === 'order') { if (it.picked.length) actions['s-check'](); return; }
@@ -1227,11 +1312,12 @@
     out.push(...conjItems());
     return out;
   }
-  // Problemwörter: mindestens 2× falsch und noch nicht in den oberen Fächern
+  // Problemwörter: mindestens 2× falsch und noch nicht in den oberen Fächern.
+  // v1.12: an 2 Tagen am Stück richtig → fällt raus (wrongOut merkt sich den Stand); erneut 2× falsch → wieder drin
   function problemUnits() {
     return allUnits()
       .map(u => ({ ...u, p: prog(u.card.id, u.dir) }))
-      .filter(u => u.p && (u.p.wrong || 0) >= 2 && (u.p.box || 0) <= 2)
+      .filter(u => u.p && (u.p.wrong || 0) - (u.p.wrongOut || 0) >= 2 && (u.p.box || 0) <= 2)
       .sort((a, b) => ((b.p.wrong || 0) - (b.p.right || 0) / 2) - ((a.p.wrong || 0) - (a.p.right || 0) / 2));
   }
   function startProblems() {
@@ -1254,18 +1340,22 @@
     Session.start(units, { mode: 'type', practice: true, test: true, minutes });
   }
 
+  // v1.12: nur unter „Lernen“ abgewählte Vokabeln (Startseite/5 Min richten sich nur nach „Stoff“)
+  const learnExcl = () => new Set(state.settings.learnOff || []);
+
   function startLearning(lessons, opts = {}) {
     const st = state.settings;
     const dir = opts.dir || st.dir;
     const mode = opts.mode || st.mode;
-    const { due, fresh } = pool(lessons, dir, opts.content);
+    const excl = opts.excl || null; // v1.12: Abwahl unter „Lernen“ (nur dort)
+    const { due, fresh } = pool(lessons, dir, opts.content, excl);
     let items;
     if (opts.random) {
       // Zufällig üben: nichts mehr fällig → zufällige Einheiten aus der Auswahl
-      items = takeVocab(shuffle(learnables(lessons, dir, opts.content)), st.sessionSize);
+      items = takeVocab(shuffle(learnables(lessons, dir, opts.content, excl)), st.sessionSize);
     } else if (opts.practice) {
       // im Test-Modus: alles aus der Auswahl, egal ob fällig
-      items = shuffle(learnables(lessons, dir, opts.content));
+      items = shuffle(learnables(lessons, dir, opts.content, excl));
     } else {
       // fällige zuerst, dann neue (Fach 0) – kein Tageslimit mehr
       items = takeVocab(due.concat(fresh), st.sessionSize);
@@ -1675,9 +1765,24 @@ Bitte:
     if (!st.content) st.content = 'vocab';
     const lessons = allLessons();
     const sel = new Set(st.lessons.filter(l => lessons.includes(l)));
-    const { due, fresh } = pool([...sel], st.dir);
+    const excl = learnExcl();
+    const { due, fresh } = pool([...sel], st.dir, undefined, excl);
     const seg = (name, val, label) => `<button class="${st[name] === val ? 'on' : ''}" data-action="set" data-k="${name}" data-v="${val}">${label}</button>`;
-    const allCount = nUnique(learnables([...sel], st.dir));
+    const allCount = nUnique(learnables([...sel], st.dir, undefined, excl));
+    // v1.12: pro Lektion wählen, welche Vokabeln hier abgefragt werden (gilt nur für die Knöpfe auf dieser Seite)
+    const byLesson = new Map();
+    for (const c of learnCards()) { if (!byLesson.has(c.lesson)) byLesson.set(c.lesson, []); byLesson.get(c.lesson).push(c); }
+    const pickLessons = (st.content || 'vocab') === 'grammar' ? [] : [...byLesson.keys()].filter(l => !sel.size || sel.has(l)).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+    const pickHtml = pickLessons.map(l => {
+      const cs = byLesson.get(l), on = cs.filter(c => !excl.has(c.id)).length, open = ui.learnOpen === l;
+      return `<div class="pick-lesson">
+        <button class="pick-head" data-action="learn-open" data-lesson="${esc(l)}"><span class="spacer">${esc(l)}</span><span class="small ${on < cs.length ? 'pick-part' : 'muted'}">${on}/${cs.length} Vokabeln</span><span class="muted">${open ? '▴' : '▾'}</span></button>
+        ${open ? `<div class="row" style="gap:8px;margin:8px 0"><button class="btn small spacer" data-action="learn-pick-all" data-lesson="${esc(l)}" data-on="1">Alle an</button><button class="btn small spacer" data-action="learn-pick-all" data-lesson="${esc(l)}" data-on="0">Alle ab</button></div>
+          <div class="pick-list">${cs.slice().sort((a, b) => a.it.localeCompare(b.it, 'it')).map(c => `<div class="vocab-item ${excl.has(c.id) ? 'off' : ''}" style="cursor:default">
+            <button class="vcheck ${excl.has(c.id) ? '' : 'on'}" data-action="learn-pick" data-id="${esc(c.id)}" aria-label="${excl.has(c.id) ? 'Hier abfragen' : 'Hier nicht abfragen'}">${excl.has(c.id) ? '' : '✓'}</button>
+            <div class="spacer" style="min-width:0"><div class="it">${esc(c.it)}</div><div class="de">${esc(c.de)}</div></div></div>`).join('')}</div>` : ''}
+      </div>`;
+    }).join('');
     const { nDue, nFresh } = uniqueSplit(due, fresh);
 
     v.innerHTML = `
@@ -1689,6 +1794,7 @@ Bitte:
           <button class="chip ${sel.size ? '' : 'on'}" data-action="lesson-all">Alle</button>
           ${lessons.map(l => `<button class="chip ${sel.has(l) ? 'on' : ''}" data-action="lesson-toggle" data-lesson="${esc(l)}">${esc(l)}</button>`).join('')}
         </div>
+        ${pickHtml ? `<div class="small muted" style="margin:12px 2px 6px">Welche Vokabeln hier abgefragt werden – Lektion antippen:</div>${pickHtml}` : ''}
       </div>
       <div class="section-title">Richtung</div>
       <div class="seg">${seg('dir', 'de-it', 'DE → IT')}${seg('dir', 'it-de', 'IT → DE')}${seg('dir', 'both', 'Beide')}</div>
@@ -1702,9 +1808,9 @@ Bitte:
       }[st.mode]}</p>
       <div style="margin-top:22px" class="card">
         ${due.length + fresh.length
-          ? `<button class="btn primary block big" data-action="learn-now">Lernen: ${nDue} fällig + ${nFresh} neu</button>
+          ? `<button class="btn primary block big" data-action="learn-tab-now">Lernen: ${nDue} fällig + ${nFresh} neu</button>
              <p class="small muted" style="margin:8px 2px 14px">Neues startet in Fach 0. Was du gut kannst, kommt seltener dran.</p>`
-          : `<button class="btn primary block big" data-action="learn-random" ${allCount ? '' : 'disabled'}>Zufällig üben 🎲</button>
+          : `<button class="btn primary block big" data-action="learn-tab-random" ${allCount ? '' : 'disabled'}>Zufällig üben 🎲</button>
              <p class="small muted" style="margin:8px 2px 14px">Alles gelernt! Hier kommt Zufälliges aus deiner Auswahl. Richtig → bleibt, falsch → Fach 1.</p>`}
         <button class="btn block" data-action="learn-practice" ${allCount ? '' : 'disabled'}>Alles abfragen: ${allCount}</button>
         <p class="small muted" style="margin:8px 2px 0">Fragt alles aus der Auswahl ab, egal ob fällig.</p>
@@ -2363,7 +2469,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <p style="margin-top:0"><b>iPhone / iPad:</b> In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.</p>
         <p style="margin-bottom:0"><b>PC:</b> In Chrome oder Edge rechts in der Adressleiste auf „App installieren“ klicken.</p>
       </div>
-      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.11.3</p>`;
+      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.12</p>`;
 
     Push.paint();
     const f = $('#loginForm');
@@ -2436,12 +2542,25 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     'test-start': () => { const T = ui.test; startTest(shuffle(testUnits()).slice(0, T.n), T.minutes); },
     'learn-random': () => startLearning(state.settings.lessons, { random: true }),
     'learn-lesson': el => startLearning([el.dataset.lesson], { randomIfDone: true }),
-    'learn-practice': () => startLearning(state.settings.lessons, { practice: true }),
+    'learn-practice': () => startLearning(state.settings.lessons, { practice: true, excl: learnExcl() }),
+    'learn-tab-now': () => startLearning(state.settings.lessons, { randomIfDone: true, excl: learnExcl() }),
+    'learn-tab-random': () => startLearning(state.settings.lessons, { random: true, excl: learnExcl() }),
+    'learn-open': el => { ui.learnOpen = ui.learnOpen === el.dataset.lesson ? null : el.dataset.lesson; render(); },
+    'learn-pick': el => {
+      const x = learnExcl(), id = el.dataset.id;
+      x.has(id) ? x.delete(id) : x.add(id);
+      state.settings.learnOff = [...x]; persist(); render();
+    },
+    'learn-pick-all': el => {
+      const x = learnExcl(), on = el.dataset.on === '1';
+      for (const c of learnCards()) if (c.lesson === el.dataset.lesson) on ? x.delete(c.id) : x.add(c.id);
+      state.settings.learnOff = [...x]; persist(); render();
+    },
     set: el => { state.settings[el.dataset.k] = el.dataset.v; persist(); render(); },
     'lesson-all': () => { state.settings.lessons = []; persist(); render(); },
     'lesson-toggle': el => {
       const l = el.dataset.lesson, s = new Set(state.settings.lessons);
-      s.has(l) ? s.delete(l) : s.add(l);
+      if (s.has(l)) { s.delete(l); if (ui.learnOpen === l) ui.learnOpen = null; } else { s.add(l); ui.learnOpen = l; }
       state.settings.lessons = [...s];
       persist(); render();
     },

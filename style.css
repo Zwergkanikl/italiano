@@ -331,3 +331,11 @@ code { background: var(--surface-2); border-radius: 5px; padding: 1px 5px; font-
 .vcheck.on { background: var(--green); border-color: var(--green); }
 .vocab-item.off .it, .vocab-item.off .de, .vocab-item.off .dots { opacity: .45; }
 .vocab-item.off .it { text-decoration: line-through; }
+
+/* v1.12: Vokabelauswahl unter „Lernen“ */
+.pick-lesson { border-top: 1px solid var(--line); }
+.pick-head { display: flex; width: 100%; align-items: center; gap: 10px; padding: 10px 2px; background: none; border: 0; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.pick-part { color: var(--amber); font-weight: 700; }
+.pick-list { max-height: 360px; overflow-y: auto; margin-bottom: 8px; }
+.pick-list .vocab-item { gap: 10px; align-items: center; }
+.icon-btn.on { background: var(--green-soft); color: var(--green); }
