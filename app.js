@@ -2162,6 +2162,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
           <option value="">Alle Lektionen</option>
           ${lessons.map(l => `<option ${l === ui.vocabLesson ? 'selected' : ''}>${esc(l)}</option>`).join('')}
         </select>
+        ${lessons.length ? `<button class="btn small" data-action="vocab-export" title="${ui.vocabLesson ? 'Diese Lektion' : 'Alle Lektionen'} als Textdatei teilen oder speichern">Exportieren</button>` : ''}
       </div>
       <input type="search" id="search" placeholder="Suchen …" value="${esc(ui.vocabSearch)}" style="margin-bottom:12px">
       <div class="card" id="vocabList"></div>
@@ -2394,35 +2395,90 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     return null;
   }
 
+  // v1.13: Vokabellisten als Textdatei. Zeilen „# Lektion: Name“ legen die Lektion für die folgenden Zeilen fest,
+  // davor gilt die Lektion aus dem Eingabefeld. Andere #-Zeilen sind Kommentare.
+  const LESSON_HEAD = /^#\s*Lektion\s*:\s*(.+)$/i;
+  function parseVocabText(text, fallbackLesson) {
+    let lesson = (fallbackLesson || '').trim(), bad = 0;
+    const rows = [];
+    for (const raw of String(text).split(/\r?\n/)) {
+      const l = raw.trim();
+      if (!l) continue;
+      const h = l.match(LESSON_HEAD);
+      if (h) { lesson = h[1].trim(); continue; }
+      if (l.startsWith('#')) continue;
+      const r = parseLine(l);
+      if (r) rows.push({ ...r, lesson }); else bad++;
+    }
+    return { rows, bad };
+  }
+  // Eine Vokabel als Zeile: lesbar mit „ - “; nur wenn das beim Wiedereinlesen anders herauskäme, mit Tabs
+  function vocabLine(c) {
+    const it = String(c.it || '').trim(), de = String(c.de || '').trim(), note = String(c.note || '').trim();
+    const nice = `${it} - ${de}${note ? ` [${note}]` : ''}`;
+    const r = parseLine(nice);
+    if (r && r.it === it && r.de === de && r.note === note) return nice;
+    return [it, de, note].join('\t').replace(/\t+$/, '');
+  }
+  function vocabExportText(lessonNames) {
+    const byLesson = lessonMap();
+    const out = [`# Avanti Italiano · Vokabeln · ${today()}`, '# Import: Stoff → Liste importieren → Datei öffnen'];
+    for (const name of lessonNames) {
+      const list = (byLesson.get(name) || []).slice().sort((a, b) => (a.created || 0) - (b.created || 0));
+      if (!list.length) continue;
+      out.push('', `# Lektion: ${name}`, ...list.map(vocabLine));
+    }
+    return out.join('\n') + '\n';
+  }
+  const fileSafe = s => String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'liste';
+
   function viewImport(v) {
     setTitle('Liste importieren');
     const lessons = [...lessonMap().keys()];
     v.innerHTML = `
       <div class="card">
+        <button class="btn block" style="margin:0 0 12px" data-action="vocab-file">📄 Datei öffnen (.txt)</button>
+        <input type="file" id="vocabFileIn" accept=".txt,.csv,.tsv,text/plain,text/csv" hidden>
         <label class="field"><span>Lektion</span><input type="text" id="impLesson" list="lessonList2" placeholder="z. B. Lektion 3" value="${esc(ui.importLesson)}"></label>
         <datalist id="lessonList2">${lessons.map(l => `<option value="${esc(l)}">`).join('')}</datalist>
         <label class="field"><span>Vokabeln (eine pro Zeile: italienisch - deutsch)</span>
           <textarea id="impText" placeholder="il libro - das Buch&#10;la penna - der Stift&#10;essere - sein [unregelmäßig]&#10;fare - machen; tun">${esc(ui.importText)}</textarea>
         </label>
-        <p class="small muted" style="margin-top:-4px">Trennzeichen: „ - “, „ = “, Tab oder „;“. Notiz in [eckigen Klammern]. Aus Excel/Tabellen kopieren geht auch.</p>
+        <p class="small muted" style="margin-top:-4px">Trennzeichen: „ - “, „ = “, Tab oder „;“. Notiz in [eckigen Klammern]. Aus Excel/Tabellen kopieren geht auch. Eine Zeile „# Lektion: Name“ legt die Lektion für die Zeilen darunter fest (so sind exportierte Listen aufgebaut).</p>
         <div id="impPreview" class="preview"></div>
         <button class="btn primary block big" style="margin-top:14px" data-action="do-import" id="impBtn">Importieren</button>
       </div>`;
     const upd = () => {
       ui.importLesson = $('#impLesson').value;
       ui.importText = $('#impText').value;
-      const lines = ui.importText.split(/\r?\n/).filter(l => l.trim());
-      const ok = lines.map(parseLine).filter(Boolean);
-      const bad = lines.length - ok.length;
-      $('#impPreview').innerHTML = lines.length
+      const { rows: ok, bad } = parseVocabText(ui.importText, ui.importLesson);
+      const missing = ok.filter(r => !r.lesson).length;
+      const names = [...new Set(ok.map(r => r.lesson).filter(Boolean))];
+      $('#impPreview').innerHTML = ok.length || bad
         ? `<b>${plural(ok.length, 'Vokabel', 'Vokabeln')} erkannt</b>${bad ? ` · <span style="color:var(--red)">${bad} Zeile(n) nicht verstanden</span>` : ''}` +
+          (names.length > 1 || (names.length && names[0] !== ui.importLesson.trim()) ? `<div class="muted">→ ${names.map(n => `„${esc(n)}“`).join(', ')}</div>` : '') +
+          (missing ? `<div style="color:var(--red)">${plural(missing, 'Vokabel', 'Vokabeln')} ohne Lektion: oben eine Lektion eintragen.</div>` : '') +
           ok.slice(0, 4).map(r => `<div>${esc(r.it)} → ${esc(r.de)}${r.note ? ` <span class="muted">(${esc(r.note)})</span>` : ''}</div>`).join('') +
           (ok.length > 4 ? `<div class="muted">… und ${ok.length - 4} weitere</div>` : '')
         : '';
-      $('#impBtn').disabled = !ok.length || !ui.importLesson.trim();
+      $('#impBtn').disabled = !ok.length || missing > 0;
     };
     $('#impLesson').addEventListener('input', upd);
     $('#impText').addEventListener('input', upd);
+    $('#vocabFileIn').addEventListener('change', async e => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      try {
+        const txt = (await f.text()).replace(/^﻿/, '');
+        $('#impText').value = txt;
+        // Datei ohne „# Lektion:“ und leeres Lektionsfeld → Dateiname als Vorschlag
+        if (!LESSON_HEAD.test(txt.split(/\r?\n/).find(l => /^\s*#\s*Lektion\s*:/i.test(l)) || '') && !$('#impLesson').value.trim())
+          $('#impLesson').value = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
+        upd();
+        toast(`„${f.name}“ geladen – prüfen und Importieren drücken`);
+      } catch (err) { toast('Datei konnte nicht gelesen werden'); }
+    });
     upd();
   }
 
@@ -2469,7 +2525,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <p style="margin-top:0"><b>iPhone / iPad:</b> In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.</p>
         <p style="margin-bottom:0"><b>PC:</b> In Chrome oder Edge rechts in der Adressleiste auf „App installieren“ klicken.</p>
       </div>
-      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.12</p>`;
+      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.13</p>`;
 
     Push.paint();
     const f = $('#loginForm');
@@ -2752,22 +2808,42 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
       save(); toast('Lektion gelöscht'); render();
     },
     'do-import': () => {
-      const lesson = ui.importLesson.trim();
-      const rows = ui.importText.split(/\r?\n/).map(parseLine).filter(Boolean);
-      if (!lesson || !rows.length) return;
-      const existing = new Set(activeCards().filter(c => c.lesson === lesson).map(c => norm(c.it)));
+      const { rows } = parseVocabText(ui.importText, ui.importLesson);
+      if (!rows.length || rows.some(r => !r.lesson)) return;
+      const seen = new Map(); // Lektion → Set der vorhandenen italienischen Wörter
+      const has = l => seen.get(l) || seen.set(l, new Set(activeCards().filter(c => c.lesson === l).map(c => norm(c.it)))).get(l);
       let added = 0, t = now();
       for (const r of rows) {
+        const existing = has(r.lesson);
         if (existing.has(norm(r.it))) continue;
         const id = uid();
-        state.cards[id] = { id, it: r.it, de: r.de, note: r.note, lesson, created: t + added, updated: t };
+        state.cards[id] = { id, it: r.it, de: r.de, note: r.note, lesson: r.lesson, created: t + added, updated: t };
         existing.add(norm(r.it));
         added++;
       }
       save();
       ui.importText = '';
-      toast(`${plural(added, 'Vokabel', 'Vokabeln')} importiert` + (added < rows.length ? ` (${rows.length - added} schon vorhanden)` : ''));
-      go('vocab', { vocabLesson: lesson, vocabSearch: '' });
+      const names = [...seen.keys()];
+      toast(`${plural(added, 'Vokabel', 'Vokabeln')} importiert` + (names.length > 1 ? ` in ${names.length} Lektionen` : '') + (added < rows.length ? ` (${rows.length - added} schon vorhanden)` : ''));
+      go('vocab', { vocabLesson: names.length === 1 ? names[0] : '', vocabSearch: '' });
+    },
+    'vocab-file': () => $('#vocabFileIn').click(),
+    'vocab-export': async () => {
+      const names = ui.vocabLesson ? [ui.vocabLesson] : [...lessonMap().keys()];
+      const text = vocabExportText(names);
+      const name = `vokabeln-${ui.vocabLesson ? fileSafe(ui.vocabLesson) : 'alle'}-${today()}.txt`;
+      const file = new File([text], name, { type: 'text/plain' });
+      // Handy: Teilen-Menü (WhatsApp, Mail, Dateien …); sonst normal herunterladen
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: name }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast(`${name} gespeichert`);
     },
     'sync-now': () => Sync.run(),
     'sign-out': () => { if (confirm('Abmelden? Deine Daten bleiben auf diesem Gerät.')) { Sync.signOut(); render(); } },
