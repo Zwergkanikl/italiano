@@ -1984,7 +1984,10 @@ Bitte:
     }
     const packs = `<div class="section-title">Fertige Pakete</div>
       <div class="card" id="gpacks"><p class="small muted" style="margin:0">Lade …</p></div>
-      <button class="btn block" style="margin:0 0 14px" data-action="go" data-to="gimport">Eigenes Paket einfügen</button>`;
+      <div class="row" style="margin:0 0 14px">
+        <button class="btn spacer" data-action="go" data-to="gimport">Paket einfügen / öffnen</button>
+        ${topics.length ? `<button class="btn spacer" data-action="gexport" title="Alle Themen als Textdatei teilen oder speichern">Alle exportieren</button>` : ''}
+      </div>`;
     v.innerHTML = `
       ${stoffSeg()}
       ${topics.length ? '' : packs}
@@ -2028,6 +2031,7 @@ Bitte:
           <div class="spacer" style="min-width:0"><div class="small muted">${typ[i.type] || i.type}</div><div>${esc(i.prompt)}</div><div class="it" style="color:var(--green)">${esc(i.answer)}</div></div>
           <button class="icon-btn" data-action="gitem-delete" data-id="${esc(i.id)}" aria-label="Übung löschen">✕</button>
         </div>`).join('') || '<div class="empty">Keine Übungen.</div>'}</div>
+      <button class="btn block" style="margin-bottom:10px" data-action="gexport" data-id="${esc(t.id)}">Thema exportieren</button>
       <button class="btn danger block" data-action="gtopic-delete" data-id="${esc(t.id)}">Thema löschen</button>`;
   }
 
@@ -2049,6 +2053,32 @@ wahl: Tu ___ tedesco? | parli | parla | parlate = parli
 wahl: Voi ___ molto. | studiate | studiano | studi = studiate
 übersetze: Wir sprechen Italienisch. = Parliamo italiano.
 übersetze: Er wohnt in Mailand. = Abita a Milano.; Lui abita a Milano.`;
+
+  // v1.14: Themen zurück ins Paket-Format schreiben (lässt sich mit parsePack/importPackText wieder einlesen)
+  const ORDER_DEFAULT = 'Bilde einen richtigen Satz.';
+  function gItemLine(i) {
+    const opts = i.options || [];
+    switch (i.type) {
+      case 'gap': return `lücke: ${i.prompt} = ${i.answer}`;
+      case 'translate': return `übersetze: ${i.prompt} = ${i.answer}`;
+      case 'choice': return `wahl: ${[i.prompt, ...opts].join(' | ')} = ${i.answer}`;
+      case 'order': return i.prompt === ORDER_DEFAULT && opts.length > 1
+        ? `ordne: ${opts.join(' / ')} = ${i.answer}` : `ordne: ${i.prompt} = ${i.answer}`;
+      case 'conj': return `konjugiere: ${i.prompt} (${TENSES[i.hint] || i.hint || 'Presente'}) = ${(opts.length === 6 ? opts : String(i.answer).split(',').map(x => x.trim())).join(', ')}`;
+      default: return null;
+    }
+  }
+  function grammarExportText(topics) {
+    return topics.map(t => {
+      const out = [`# ${t.title}`];
+      if (t.lesson) out.push(`Lektion: ${t.lesson}`);
+      if (t.explanation) out.push('## Erklärung', t.explanation);
+      const items = activeGItems(t.id).sort((a, b) => (a.created || 0) - (b.created || 0)).map(gItemLine).filter(Boolean);
+      if (items.length) out.push('## Übungen', ...items);
+      return out.join('\n');
+    }).join('\n\n') + '\n';
+  }
+  const sortedTopics = () => activeTopics().sort((a, b) => (a.lesson || '~').localeCompare(b.lesson || '~', 'de', { numeric: true }) || (a.created || 0) - (b.created || 0));
 
   // Paket importieren: bestehende Themen (gleicher Titel + Lektion) werden ergänzt, doppelte Übungen übersprungen
   function importPackText(text, lesson) {
@@ -2094,7 +2124,9 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     const lessons = allLessons();
     v.innerHTML = `
       <div class="card">
-        <p style="margin-top:0" class="small">So geht's: Grammatikseite fotografieren → an Claude schicken („Mach mir ein Grammatik-Paket für Avanti“) → das Paket hier einfügen.</p>
+        <p style="margin-top:0" class="small">So geht's: Grammatikseite fotografieren → an Claude schicken („Mach mir ein Grammatik-Paket für Avanti“) → das Paket hier einfügen. Exportierte Themen öffnest du mit „Datei öffnen“.</p>
+        <button class="btn block" style="margin:0 0 12px" data-action="gfile">📄 Datei öffnen (.txt)</button>
+        <input type="file" id="gFileIn" accept=".txt,.md,text/plain,text/markdown" hidden>
         <label class="field"><span>Lektion (falls nicht im Paket angegeben)</span><input type="text" id="gLesson" list="gLessons" value="${esc(ui.gLesson || '')}" placeholder="z. B. Lektion 3"></label>
         <datalist id="gLessons">${lessons.map(l => `<option value="${esc(l)}">`).join('')}</datalist>
         <label class="field"><span>Grammatik-Paket</span><textarea id="gText" placeholder="# Thema …">${esc(ui.gText || '')}</textarea></label>
@@ -2127,6 +2159,16 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     };
     $('#gText').addEventListener('input', upd);
     $('#gLesson').addEventListener('input', upd);
+    $('#gFileIn').addEventListener('change', async e => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      try {
+        $('#gText').value = (await f.text()).replace(/^﻿/, '');
+        upd();
+        toast(`„${f.name}“ geladen – prüfen und Importieren drücken`);
+      } catch (err) { toast('Datei konnte nicht gelesen werden'); }
+    });
     upd();
   }
 
@@ -2430,6 +2472,20 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     }
     return out.join('\n') + '\n';
   }
+  // Handy: Teilen-Menü (WhatsApp, Mail, Dateien …); sonst normal herunterladen
+  async function shareTextFile(text, name) {
+    const file = new File([text], name, { type: 'text/plain' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: name }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(`${name} gespeichert`);
+  }
   const fileSafe = s => String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'liste';
 
   function viewImport(v) {
@@ -2525,7 +2581,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <p style="margin-top:0"><b>iPhone / iPad:</b> In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.</p>
         <p style="margin-bottom:0"><b>PC:</b> In Chrome oder Edge rechts in der Adressleiste auf „App installieren“ klicken.</p>
       </div>
-      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.13</p>`;
+      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.14</p>`;
 
     Push.paint();
     const f = $('#loginForm');
@@ -2828,23 +2884,17 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
       go('vocab', { vocabLesson: names.length === 1 ? names[0] : '', vocabSearch: '' });
     },
     'vocab-file': () => $('#vocabFileIn').click(),
-    'vocab-export': async () => {
+    'vocab-export': () => {
       const names = ui.vocabLesson ? [ui.vocabLesson] : [...lessonMap().keys()];
-      const text = vocabExportText(names);
-      const name = `vokabeln-${ui.vocabLesson ? fileSafe(ui.vocabLesson) : 'alle'}-${today()}.txt`;
-      const file = new File([text], name, { type: 'text/plain' });
-      // Handy: Teilen-Menü (WhatsApp, Mail, Dateien …); sonst normal herunterladen
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: name }); return; }
-        catch (e) { if (e.name === 'AbortError') return; }
-      }
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(file);
-      a.download = name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      toast(`${name} gespeichert`);
+      shareTextFile(vocabExportText(names), `vokabeln-${ui.vocabLesson ? fileSafe(ui.vocabLesson) : 'alle'}-${today()}.txt`);
     },
+    'gexport': el => {
+      const t = el.dataset.id && state.gtopics[el.dataset.id];
+      const topics = t ? [t] : sortedTopics();
+      if (!topics.length) return;
+      shareTextFile(grammarExportText(topics), `grammatik-${t ? fileSafe(t.title) : 'alle'}-${today()}.txt`);
+    },
+    'gfile': () => $('#gFileIn').click(),
     'sync-now': () => Sync.run(),
     'sign-out': () => { if (confirm('Abmelden? Deine Daten bleiben auf diesem Gerät.')) { Sync.signOut(); render(); } },
     'sign-up': async () => {
