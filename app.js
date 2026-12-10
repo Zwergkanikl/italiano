@@ -102,6 +102,11 @@
   const dirsFor = dir => dir === 'both' ? ['de-it', 'it-de'] : [dir];
   // v1.11.2: Anzahl Vokabeln statt Abfragen – beide Richtungen einer Vokabel zählen einmal
   const nUnique = units => new Set(units.map(u => u.card.id)).size;
+  // v1.11.2: Runde = N Vokabeln (mit allen gewählten Richtungen), nicht N Abfragen
+  function takeVocab(units, n) {
+    const ids = new Set();
+    return units.filter(u => { if (ids.has(u.card.id)) return true; if (ids.size >= n) return false; ids.add(u.card.id); return true; });
+  }
   function uniqueSplit(due, fresh) {
     const d = new Set(due.map(u => u.card.id));
     const f = new Set(fresh.map(u => u.card.id).filter(id => !d.has(id)));
@@ -1231,7 +1236,7 @@
   }
   function startProblems() {
     const list = problemUnits().map(u => ({ card: u.card, dir: u.dir }));
-    Session.start(list.slice(0, state.settings.sessionSize), { mode: state.settings.mode, practice: true });
+    Session.start(takeVocab(list, state.settings.sessionSize), { mode: state.settings.mode, practice: true });
   }
   // 5-Minuten-Runde: 10 Abfragen aus allem – fällige zuerst, dann neue, sonst zufällig
   function startQuick() {
@@ -1257,13 +1262,13 @@
     let items;
     if (opts.random) {
       // Zufällig üben: nichts mehr fällig → zufällige Einheiten aus der Auswahl
-      items = shuffle(learnables(lessons, dir, opts.content)).slice(0, st.sessionSize);
+      items = takeVocab(shuffle(learnables(lessons, dir, opts.content)), st.sessionSize);
     } else if (opts.practice) {
       // im Test-Modus: alles aus der Auswahl, egal ob fällig
       items = shuffle(learnables(lessons, dir, opts.content));
     } else {
       // fällige zuerst, dann neue (Fach 0) – kein Tageslimit mehr
-      items = due.concat(fresh).slice(0, st.sessionSize);
+      items = takeVocab(due.concat(fresh), st.sessionSize);
       if (!items.length && opts.randomIfDone) return startLearning(lessons, { ...opts, random: true });
       shuffle(items);
     }
@@ -1309,7 +1314,7 @@
     for (const c of cards) if (masterDirs.every(d => (prog(c.id, d)?.box || 0) >= MASTER_BOX)) mastered++;
     const lessons = lessonMap();
     const scope = st.lessons.length ? plural(st.lessons.length, 'Lektion', 'Lektionen') : 'alle Lektionen';
-    const todo = nUnique(due.concat(fresh).slice(0, st.sessionSize)); // Vokabeln in der nächsten Runde
+    const todo = nUnique(takeVocab(due.concat(fresh), st.sessionSize)); // Vokabeln in der nächsten Runde
     const anyCards = learnables(st.lessons, st.dir).length > 0;
 
     v.innerHTML = `
@@ -1387,7 +1392,7 @@
     v.innerHTML = `
       <div class="card">
         <p style="margin-top:0" class="small">Hier landet alles, was du <b>mindestens 2× falsch</b> hattest und noch nicht sicher kannst. Sobald es sitzt (Fach 3 oder höher), verschwindet es von der Liste.</p>
-        <button class="btn primary block big" data-action="problems-learn" ${list.length ? '' : 'disabled'}>Problemwörter üben${list.length ? ` (${nUnique(list.slice(0, state.settings.sessionSize))})` : ''}</button>
+        <button class="btn primary block big" data-action="problems-learn" ${list.length ? '' : 'disabled'}>Problemwörter üben${list.length ? ` (${nUnique(takeVocab(list, state.settings.sessionSize))})` : ''}</button>
       </div>
       <div class="card">${list.length ? list.slice(0, 60).map(u => `
         <div class="vocab-item" style="cursor:default">
@@ -1833,8 +1838,8 @@ Bitte:
   function startConj() {
     const items = conjItems(), t = now(), st = state.settings;
     const open = items.filter(it => { const p = prog(it.card.id, 'de-it'); return !p || !p.seen || p.due <= t; });
-    if (open.length) return Session.start(shuffle(open).slice(0, st.sessionSize), { mode: st.mode });
-    Session.start(shuffle(items).slice(0, st.sessionSize), { mode: st.mode, practice: true, random: true });
+    if (open.length) return Session.start(takeVocab(shuffle(open), st.sessionSize), { mode: st.mode });
+    Session.start(takeVocab(shuffle(items), st.sessionSize), { mode: st.mode, practice: true, random: true });
   }
   function conjTable(verb, tense) {
     const f = conjugate(verb, tense);
@@ -2025,8 +2030,8 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
     const open = items.filter(it => { const p = prog(it.card.id, 'de-it'); return !p || !p.seen || p.due <= t; });
     const st = state.settings;
     if (all) return Session.start(shuffle(items), { mode: st.mode, practice: true });
-    if (open.length) return Session.start(shuffle(open).slice(0, st.sessionSize), { mode: st.mode });
-    Session.start(shuffle(items).slice(0, st.sessionSize), { mode: st.mode, practice: true, random: true });
+    if (open.length) return Session.start(takeVocab(shuffle(open), st.sessionSize), { mode: st.mode });
+    Session.start(takeVocab(shuffle(items), st.sessionSize), { mode: st.mode, practice: true, random: true });
   }
 
   // ---------- Vokabelliste ----------
@@ -2343,7 +2348,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
 
       <div class="section-title">Lernen</div>
       <div class="card">
-        <label class="field" style="margin-bottom:0"><span>Abfragen pro Runde</span><input type="number" min="5" max="200" id="setSize" value="${st.sessionSize}"></label>
+        <label class="field" style="margin-bottom:0"><span>Vokabeln pro Runde</span><input type="number" min="5" max="200" id="setSize" value="${st.sessionSize}"></label>
       </div>
 
       <div class="section-title">Sicherung</div>
@@ -2358,7 +2363,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <p style="margin-top:0"><b>iPhone / iPad:</b> In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.</p>
         <p style="margin-bottom:0"><b>PC:</b> In Chrome oder Edge rechts in der Adressleiste auf „App installieren“ klicken.</p>
       </div>
-      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.11.2</p>`;
+      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.11.3</p>`;
 
     Push.paint();
     const f = $('#loginForm');
