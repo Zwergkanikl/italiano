@@ -1369,7 +1369,7 @@
   let route = 'home';
   let ui = { vocabLesson: '', vocabSearch: '', editId: null, formLesson: '', importLesson: '', importText: '', examId: null, examDraft: null, examSearch: '' };
 
-  function setTitle(t) { $('#title').textContent = t; document.title = t === 'Avanti Italiano' ? t : t + ' · Avanti Italiano'; }
+  function setTitle(t, heading, greet) { $('#title').textContent = heading || t; $('#greet').textContent = greet || ''; document.title = t === 'Avanti Italiano' ? t : t + ' · Avanti Italiano'; }
 
   function go(r, params = {}) {
     route = r;
@@ -1391,7 +1391,10 @@
 
   // ---------- Start ----------
   function viewHome(v) {
-    setTitle('Avanti Italiano');
+    const hour = new Date().getHours();
+    const hello = hour < 11 ? 'Buongiorno' : hour < 18 ? 'Ciao' : 'Buonasera';
+    setTitle('Avanti Italiano', `${hello}${CFG.name ? ', ' + CFG.name : ''} 👋`,
+      'Avanti Italiano · ' + new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }));
     const st = state.settings;
     const { due, fresh } = pool(st.lessons, st.dir);
     const { nDue, nFresh } = uniqueSplit(due, fresh);
@@ -1409,21 +1412,19 @@
 
     v.innerHTML = `
       <div class="card hero">
-        <div style="font-weight:600;margin-bottom:10px">Ciao${CFG.name ? ' ' + esc(CFG.name) : ''}! 👋</div>
+        <div class="muted small" style="margin-bottom:6px">Heute dran</div>
         <div class="row" style="align-items:flex-end;gap:18px">
           <div><div class="big-num">${nDue}</div><div class="muted small">fällig</div></div>
           <div><div class="big-num" style="font-size:30px">${newCount}</div><div class="muted small">neu</div></div>
         </div>
-        <div class="muted small" style="margin:10px 0 14px">${{ vocab: 'Vokabeln', grammar: 'Grammatik', both: 'Vokabeln + Grammatik' }[st.content || 'vocab']} · ${esc(scope)}${(st.content || 'vocab') !== 'grammar' ? ' · ' + esc(DIR_LABEL[st.dir] || 'beide Richtungen') : ''}</div>
-        <div class="row">
-          ${todo
-            ? `<button class="btn big spacer" data-action="learn-now">Jetzt lernen (${todo})</button>
-               <button class="btn big ghost" data-action="quick" title="10 schnelle Abfragen">⚡ 5 Min</button>`
-            : anyCards
-              ? `<button class="btn big spacer" data-action="learn-random">Alles gelernt ✓ · Zufällig 🎲</button>
-                 <button class="btn big ghost" data-action="quick" title="10 schnelle Abfragen">⚡ 5 Min</button>`
-              : `<button class="btn big spacer" data-action="go" data-to="scan">📷 Vokabeln hinzufügen</button>`}
-        </div>
+        <div class="tags"><span>${{ vocab: 'Vokabeln', grammar: 'Grammatik', both: 'Vokabeln + Grammatik' }[st.content || 'vocab']}</span><span>${esc(scope)}</span>${(st.content || 'vocab') !== 'grammar' ? `<span>${esc(DIR_LABEL[st.dir] || 'beide Richtungen')}</span>` : ''}</div>
+        ${todo
+          ? `<button class="btn primary block big" data-action="learn-now">Jetzt lernen (${todo})</button>
+             <button class="btn soft block" data-action="quick" title="10 schnelle Abfragen">⚡ 5 Min</button>`
+          : anyCards
+            ? `<button class="btn primary block big" data-action="learn-random">Alles gelernt ✓ · Zufällig 🎲</button>
+               <button class="btn soft block" data-action="quick" title="10 schnelle Abfragen">⚡ 5 Min</button>`
+            : `<button class="btn primary block big" data-action="go" data-to="scan">📷 Vokabeln hinzufügen</button>`}
       </div>
       ${weekCard(mastered, cards.length)}
       ${Exams.upcoming().length ? `<div class="section-title">Nächste Termine</div>${Exams.upcoming().slice(0, 2).map(e => examCard(e)).join('')}` : ''}
@@ -2555,6 +2556,11 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
            </form>`;
 
     v.innerHTML = `
+      <div class="section-title">Design</div>
+      <div class="card">
+        <div class="seg">${[['hell', 'Hell'], ['dunkel', 'Dunkel'], ['auto', 'Automatisch']].map(([k, l]) => `<button class="${(localStorage.getItem('italiano.design') || 'hell') === k ? 'on' : ''}" data-action="design" data-v="${k}">${l}</button>`).join('')}</div>
+      </div>
+
       <div class="section-title">Geräte-Sync</div>
       <div class="card">
         <p class="small muted" id="syncInfo" style="margin-top:0">${esc(Sync.info().text)}</p>
@@ -2581,7 +2587,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
         <p style="margin-top:0"><b>iPhone / iPad:</b> In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.</p>
         <p style="margin-bottom:0"><b>PC:</b> In Chrome oder Edge rechts in der Adressleiste auf „App installieren“ klicken.</p>
       </div>
-      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.14</p>`;
+      <p class="small muted" style="text-align:center">Avanti Italiano · Version 1.14.1</p>`;
 
     Push.paint();
     const f = $('#loginForm');
@@ -2616,6 +2622,7 @@ wahl: Voi ___ molto. | studiate | studiano | studi = studiate
   // ================= Aktionen =================
   const actions = {
     go: el => go(el.dataset.to),
+    design: el => { localStorage.setItem('italiano.design', el.dataset.v); applyDesign(); render(); },
     speak: el => speak(el.dataset.text),
     'learn-now': () => startLearning(state.settings.lessons, { randomIfDone: true }),
     'quick': () => startQuick(),
